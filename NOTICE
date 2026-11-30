@@ -1,5 +1,8 @@
-Claude Chat Suite
+Agent Chat Suite
 Copyright (C) 2026 Jemsheer K D (BleuPhoenix, https://bleuphoenix.in)
+
+Based on Claude Chat Suite by Jemsheer K D (BleuPhoenix, https://bleuphoenix.in)
+https://github.com/Jemshi101/ClaudeChat
 
 This program is free software: you can redistribute it and/or modify it under
 the terms of the GNU General Public License as published by the Free Software
@@ -15,11 +18,12 @@ Additional terms under section 7(b) of the GNU GPL version 3
 Anyone who conveys this program or a work based on it (a fork, a modified
 version, or a plugin built from its code) must preserve this author attribution:
 
-    Based on Claude Chat Suite by Jemsheer K D (BleuPhoenix, https://bleuphoenix.in)
-    https://github.com/Jemshi101/ClaudeChat
+    Based on Agent Chat Suite and Claude Chat Suite by Jemsheer K D
+    (BleuPhoenix, https://bleuphoenix.in)
 
 in the work's NOTICE or README file, and, where the work has one, in its
 description or "About" text (for a JetBrains plugin, the plugin description).
 
-"Claude" is a trademark of Anthropic, PBC. This project is not made by or
-affiliated with Anthropic.
+"Claude" is a trademark of Anthropic, PBC; "Cursor" of Anysphere, Inc.;
+"GitHub Copilot" of GitHub, Inc.; "Antigravity" of Google LLC. This project is
+not made by or affiliated with any of them.

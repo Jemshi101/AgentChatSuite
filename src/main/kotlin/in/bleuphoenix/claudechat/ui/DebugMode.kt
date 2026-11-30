@@ -8,8 +8,8 @@ package `in`.bleuphoenix.claudechat.ui
 object DebugMode {
     const val ID = "debug"
 
-    /** The tag on the logging Claude adds, in the code and in logcat. */
-    const val TAG = "ClaudeDebug"
+    /** The tag on the logging the agent adds, in the code and in logcat. */
+    const val TAG = "AgentDebug"
 
     /** Cursor's message for Proceed. */
     const val PROCEED_MESSAGE = "Issue reproduced, please proceed"

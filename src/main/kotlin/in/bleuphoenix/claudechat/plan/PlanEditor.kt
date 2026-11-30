@@ -46,7 +46,7 @@ class PlanEditorProvider : FileEditorProvider, DumbAware {
     override fun getPolicy() = FileEditorPolicy.PLACE_BEFORE_DEFAULT_EDITOR
 
     companion object {
-        const val TYPE_ID = "claude-chat-plan"
+        const val TYPE_ID = "agent-chat-plan"
     }
 }
 

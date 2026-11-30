@@ -19,7 +19,7 @@ class McpServersTest {
             writeText(
                 """
                 {"mcpServers": {
-                   "tracker": {"type": "http", "url": "https://mcp.example.com/mcp", "headers": {"Authorization": "Bearer ${'$'}{CLAUDE_CHAT_MCP_TRACKER}"}},
+                   "tracker": {"type": "http", "url": "https://mcp.example.com/mcp", "headers": {"Authorization": "Bearer ${'$'}{AGENT_CHAT_MCP_TRACKER}"}},
                    "socket": {"type": "ws", "url": "ws://localhost:1"}},
                  "projects": {"${project.path}": {"mcpServers": {"files": {"command": "npx", "args": ["-y", "fs-server"], "env": {"ROOT": "/tmp"}}}}}}
                 """.trimIndent(),
@@ -36,15 +36,15 @@ class McpServersTest {
         assertEquals(mapOf("ROOT" to "/tmp"), files.env)
         // No type with a URL is the old SSE form.
         assertEquals(McpTransport.SSE, servers[2].transport)
-        assertEquals(setOf("CLAUDE_CHAT_MCP_TRACKER"), McpKeys.referencedBy(servers[0]))
-        assertEquals(mapOf("CLAUDE_CHAT_MCP_TRACKER" to "k3y"), McpKeys.environment(project.path, { if (it == "CLAUDE_CHAT_MCP_TRACKER") "k3y" else null }, userConfig))
+        assertEquals(setOf("AGENT_CHAT_MCP_TRACKER"), McpKeys.referencedBy(servers[0]))
+        assertEquals(mapOf("AGENT_CHAT_MCP_TRACKER" to "k3y"), McpKeys.environment(project.path, { if (it == "AGENT_CHAT_MCP_TRACKER") "k3y" else null }, userConfig))
     }
 
     @Test
     fun `json for add-json`() {
         val http = McpServer("tracker", McpScope.USER, McpTransport.HTTP, url = "https://p/mcp", headers = mapOf("Authorization" to "Bearer ${McpKeys.reference("tracker")}"))
         assertEquals(
-            """{"type":"http","url":"https://p/mcp","headers":{"Authorization":"Bearer ${'$'}{CLAUDE_CHAT_MCP_TRACKER}"}}""",
+            """{"type":"http","url":"https://p/mcp","headers":{"Authorization":"Bearer ${'$'}{AGENT_CHAT_MCP_TRACKER}"}}""",
             http.toJson().toString(),
         )
         val stdio = McpServer("fs", McpScope.LOCAL, McpTransport.STDIO, command = "npx", args = listOf("-y", "fs"))
@@ -54,9 +54,9 @@ class McpServersTest {
 
     @Test
     fun `where the key goes`() {
-        assertEquals("CLAUDE_CHAT_MCP_MY_SERVER_2", McpKeys.variable("my-server.2"))
-        assertEquals("Authorization" to "Bearer \${CLAUDE_CHAT_MCP_TRACKER}", McpKeys.placement("Authorization: Bearer <key>", McpTransport.HTTP, "tracker"))
-        assertEquals("API_KEY" to "\${CLAUDE_CHAT_MCP_FS}", McpKeys.placement("API_KEY=<key>", McpTransport.STDIO, "fs"))
+        assertEquals("AGENT_CHAT_MCP_MY_SERVER_2", McpKeys.variable("my-server.2"))
+        assertEquals("Authorization" to "Bearer \${AGENT_CHAT_MCP_TRACKER}", McpKeys.placement("Authorization: Bearer <key>", McpTransport.HTTP, "tracker"))
+        assertEquals("API_KEY" to "\${AGENT_CHAT_MCP_FS}", McpKeys.placement("API_KEY=<key>", McpTransport.STDIO, "fs"))
         assertNull(McpKeys.placement("Authorization: Bearer", McpTransport.HTTP, "tracker"))
     }
 

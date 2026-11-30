@@ -58,7 +58,7 @@ data class McpOAuth(
 
 /**
  * An MCP server as Claude Code's config holds it. An API key kept in the keychain appears in [headers] or [env] as
- * `${CLAUDE_CHAT_MCP_<NAME>}` (see [McpKeys]).
+ * `${AGENT_CHAT_MCP_<NAME>}` (see [McpKeys]).
  */
 data class McpServer(
     val name: String,
@@ -223,7 +223,7 @@ object McpServers {
 
 /**
  * MCP API keys kept in the OS keychain (the IDE's password safe) rather than in Claude Code's config. The config
- * holds `${CLAUDE_CHAT_MCP_<NAME>}` where the key goes, and chats start the CLI with that variable set, which the
+ * holds `${AGENT_CHAT_MCP_<NAME>}` where the key goes, and chats start the CLI with that variable set, which the
  * CLI fills in. A terminal `claude` can use the server too by setting the same variable.
  */
 object McpKeys {
@@ -231,7 +231,7 @@ object McpKeys {
     /** Where the key goes in a header or variable value, in the "Sent as" text the settings show. */
     const val KEY_MARK = "<key>"
 
-    private const val PREFIX = "CLAUDE_CHAT_MCP_"
+    private const val PREFIX = "AGENT_CHAT_MCP_"
     private val REFERENCE = Regex("""\$\{($PREFIX[A-Z0-9_]+)}""")
 
     fun variable(serverName: String): String = PREFIX + serverName.uppercase().replace(Regex("[^A-Z0-9]"), "_")
@@ -255,7 +255,7 @@ object McpKeys {
 
     fun set(variable: String, key: String?) = PasswordSafe.instance.setPassword(attributes(variable), key)
 
-    private fun attributes(variable: String) = CredentialAttributes(generateServiceName("Claude Chat", "MCP $variable"))
+    private fun attributes(variable: String) = CredentialAttributes(generateServiceName("Agent Chat", "MCP $variable"))
 
     /**
      * Splits "Sent as" text into the header (`Authorization: Bearer <key>`) or variable (`API_KEY=<key>`) name and

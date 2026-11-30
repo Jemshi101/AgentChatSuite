@@ -136,7 +136,7 @@ class GenerateCommitMessageAction : DumbAwareAction() {
         }.getOrDefault(emptyList())
 
         private fun notify(project: Project, message: String, type: NotificationType) {
-            NotificationGroupManager.getInstance().getNotificationGroup("Claude Chat: Finished")
+            NotificationGroupManager.getInstance().getNotificationGroup("Agent Chat: Finished")
                 .createNotification("Commit message", message, type)
                 .notify(project)
         }

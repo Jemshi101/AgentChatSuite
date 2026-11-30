@@ -35,8 +35,8 @@ import com.intellij.openapi.progress.Task
 import com.intellij.util.io.HttpRequests
 import java.io.File
 
-/** Settings → Tools → Claude Chat. */
-class ClaudeChatConfigurable : BoundConfigurable("Claude Chat Suite") {
+/** Settings → Tools → Agent Chat Suite. */
+class ClaudeChatConfigurable : BoundConfigurable("Agent Chat Suite") {
 
     private val options = ClaudeChatSettings.options
     private lateinit var pathField: TextFieldWithBrowseButton
@@ -253,7 +253,7 @@ class ClaudeChatConfigurable : BoundConfigurable("Claude Chat Suite") {
                     label(KeymapUtil.getFirstKeyboardShortcutText(actionId).ifEmpty { "none" })
                 }
             }
-            row { comment("Change them in Settings → Keymap (search for \"Claude\").") }
+            row { comment("Change them in Settings → Keymap (search for \"Agent\").") }
         }
     }.also { updateWhisperStatus() }
 
@@ -326,9 +326,9 @@ class ClaudeChatConfigurable : BoundConfigurable("Claude Chat Suite") {
     private companion object {
         const val TEST_TIMEOUT_MS = 15_000
         val SHORTCUTS = listOf(
-            "ClaudeChat.FocusChat" to "Focus Claude Chat",
-            "ClaudeChat.InlineEdit" to "Edit with Claude",
-            "ClaudeChat.ToggleActivity" to "Toggle Claude Chat Activity",
+            "AgentChat.FocusChat" to "Focus Agent Chat",
+            "AgentChat.InlineEdit" to "Edit with Agent",
+            "AgentChat.ToggleActivity" to "Toggle Agent Chat Activity",
         )
 
         /** Auto-compact windows offered, in tokens; 0 is the CLI's own choice. */

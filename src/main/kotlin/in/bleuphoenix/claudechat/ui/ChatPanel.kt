@@ -744,9 +744,9 @@ class ChatPanel(
 
     /** "⌘⇧J focuses this box · ⌥⌘K edits selected code", from the keymap as the user has it. */
     private fun shortcutTips(): String = listOfNotNull(
-        KeymapUtil.getFirstKeyboardShortcutText("ClaudeChat.FocusChat").takeIf { it.isNotEmpty() }?.let { "$it focuses this box" },
-        KeymapUtil.getFirstKeyboardShortcutText("ClaudeChat.InlineEdit").takeIf { it.isNotEmpty() }?.let { "$it edits selected code in place" },
-        KeymapUtil.getFirstKeyboardShortcutText("ClaudeChat.ToggleActivity").takeIf { it.isNotEmpty() }?.let { "$it shows activity" },
+        KeymapUtil.getFirstKeyboardShortcutText("AgentChat.FocusChat").takeIf { it.isNotEmpty() }?.let { "$it focuses this box" },
+        KeymapUtil.getFirstKeyboardShortcutText("AgentChat.InlineEdit").takeIf { it.isNotEmpty() }?.let { "$it edits selected code in place" },
+        KeymapUtil.getFirstKeyboardShortcutText("AgentChat.ToggleActivity").takeIf { it.isNotEmpty() }?.let { "$it shows activity" },
     ).joinToString(" · ")
 
     // ---- Slash commands and models ----------------------------------------------------------------------------------

@@ -37,7 +37,7 @@ class ClaudeChatConfigurableTest : BasePlatformTestCase() {
             assertTrue(pathHint.toString(), expected in pathHint)
 
             val labels = UIUtil.findComponentsOfType(component, JLabel::class.java).map { it.text }
-            assertTrue(labels.toString(), labels.any { it.contains("Focus Claude Chat") })
+            assertTrue(labels.toString(), labels.any { it.contains("Focus Agent Chat") })
         } finally {
             configurable.disposeUIResources()
             ClaudeChatSettings.options.model = saved

@@ -23,7 +23,7 @@ class InlineReviewHintTest {
 
     @Test
     fun `each button points at the action registered for its keys`() {
-        assertEquals("ClaudeChat.AcceptChange", InlineReview.HunkBlock.Button.Accept.actionId)
-        assertEquals("ClaudeChat.RejectChange", InlineReview.HunkBlock.Button.Reject.actionId)
+        assertEquals("AgentChat.AcceptChange", InlineReview.HunkBlock.Button.Accept.actionId)
+        assertEquals("AgentChat.RejectChange", InlineReview.HunkBlock.Button.Reject.actionId)
     }
 }

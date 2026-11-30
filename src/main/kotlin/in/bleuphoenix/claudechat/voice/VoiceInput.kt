@@ -47,8 +47,8 @@ object VoiceInput {
     fun plan(engine: VoiceEngine, whisper: File?, model: File?, systemDictation: Boolean = SystemDictation.available()): VoicePlan {
         val whisperPlan = if (whisper != null && model != null) VoicePlan.Whisper(whisper, model) else null
         val whisperMissing = when {
-            whisper == null -> "Local Whisper isn't installed: run brew install whisper-cpp (or set its path in Settings → Claude Chat Suite → Voice Input)."
-            else -> "Download a Whisper model in Settings → Claude Chat Suite → Voice Input."
+            whisper == null -> "Local Whisper isn't installed: run brew install whisper-cpp (or set its path in Settings → Agent Chat Suite → Voice Input)."
+            else -> "Download a Whisper model in Settings → Agent Chat Suite → Voice Input."
         }
         val systemMissing = "This system has no dictation the plugin can start; install whisper-cpp for local Whisper."
         return when (engine) {
@@ -91,7 +91,7 @@ object Whisper {
     }
 
     /** Where the plugin keeps downloaded models. */
-    fun modelDir(): File = File(PathManager.getSystemPath(), "claude-chat/whisper")
+    fun modelDir(): File = File(PathManager.getSystemPath(), "agent-chat/whisper")
 
     /** The chosen model ([name], e.g. "base.en"), downloaded or found where whisper.cpp installs keep theirs. */
     fun findModel(name: String, dirs: List<File> = modelDirs()): File? =
@@ -174,7 +174,7 @@ class Recorder {
                 }
                 peak = maxOf(peak, max / 32_768f)
             }
-        }, "Claude Chat voice recording").apply {
+        }, "Agent Chat voice recording").apply {
             isDaemon = true
             start()
         }
@@ -185,7 +185,7 @@ class Recorder {
         cancel()
         val bytes = synchronized(buffer) { buffer.toByteArray() }
         if (bytes.size < format.frameSize * 1_600) return null
-        val file = File.createTempFile("claude-chat-voice-", ".wav")
+        val file = File.createTempFile("agent-chat-voice-", ".wav")
         file.deleteOnExit()
         AudioInputStream(ByteArrayInputStream(bytes), format, (bytes.size / format.frameSize).toLong()).use {
             AudioSystem.write(it, AudioFileFormat.Type.WAVE, file)

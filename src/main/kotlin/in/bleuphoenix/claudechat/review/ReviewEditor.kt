@@ -32,7 +32,7 @@ class ReviewEditorProvider : FileEditorProvider, DumbAware {
 
     override fun createEditor(project: Project, file: VirtualFile): FileEditor = ReviewEditor(project, file)
 
-    override fun getEditorTypeId() = "claude-chat-review"
+    override fun getEditorTypeId() = "agent-chat-review"
 
     override fun getPolicy() = FileEditorPolicy.HIDE_DEFAULT_EDITOR
 }

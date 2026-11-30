@@ -48,7 +48,7 @@ class IdeBridge(private val project: Project) {
             val file = resolve(path)
             ApplicationManager.getApplication().invokeLater({
                 if (file == null) {
-                    Messages.showInfoMessage(project, "Couldn't find $path in this project.", "Claude Chat")
+                    Messages.showInfoMessage(project, "Couldn't find $path in this project.", "Agent Chat")
                     return@invokeLater
                 }
                 val descriptor = if (line != null) {

@@ -85,8 +85,8 @@ class ClaudeChatToolWindowFactory : ToolWindowFactory, DumbAware {
     }
 
     companion object {
-        const val TOOL_WINDOW_ID = "Claude"
-        private val CHAT_TABS = Key.create<ChatTabs>("ClaudeChat.ChatTabs")
+        const val TOOL_WINDOW_ID = "Agent Chat"
+        private val CHAT_TABS = Key.create<ChatTabs>("AgentChat.ChatTabs")
 
         /** Opens the Claude tool window and adds a file, or lines of it, to the selected chat's context. */
         fun attachToChat(project: Project, path: String, lines: IntRange?) = withChat(project) { it.attachFile(path, lines) }

@@ -76,7 +76,7 @@ object InstructionFiles {
         return file
     }
 
-    private fun defaultPromptDir() = File(PathManager.getSystemPath(), "claude-chat/prompts")
+    private fun defaultPromptDir() = File(PathManager.getSystemPath(), "agent-chat/prompts")
 
     const val DISABLE_CLAUDE_MDS = "CLAUDE_CODE_DISABLE_CLAUDE_MDS"
 }

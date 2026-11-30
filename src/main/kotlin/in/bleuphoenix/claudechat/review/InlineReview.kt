@@ -252,8 +252,8 @@ class InlineReview(private val project: Project, private val actions: ReviewActi
     ) : EditorCustomElementRenderer {
 
         enum class Button(val label: String, val actionId: String) {
-            Reject("Reject", "ClaudeChat.RejectChange"),
-            Accept("Accept", "ClaudeChat.AcceptChange"),
+            Reject("Reject", "AgentChat.RejectChange"),
+            Accept("Accept", "AgentChat.AcceptChange"),
         }
 
         /**

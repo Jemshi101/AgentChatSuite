@@ -9,7 +9,7 @@ import com.intellij.openapi.components.service
 
 /** Application-wide plugin settings. Changes apply to chats started afterwards. */
 @Service(Service.Level.APP)
-@State(name = "ClaudeChatSettings", storages = [Storage("claudeChat.xml")])
+@State(name = "AgentChatSettings", storages = [Storage("agentChat.xml")])
 class ClaudeChatSettings : SimplePersistentStateComponent<ClaudeChatSettings.Options>(Options()) {
 
     /** A first install: new defaults apply, and nothing older needs carrying over later. */

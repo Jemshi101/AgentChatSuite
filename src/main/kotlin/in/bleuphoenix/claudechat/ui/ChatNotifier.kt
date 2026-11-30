@@ -109,8 +109,8 @@ class ChatNotifier(
     }
 
     companion object {
-        const val NEEDS_YOU_GROUP = "Claude Chat: Needs You"
-        const val FINISHED_GROUP = "Claude Chat: Finished"
+        const val NEEDS_YOU_GROUP = "Agent Chat: Needs You"
+        const val FINISHED_GROUP = "Agent Chat: Finished"
 
         /** Turns shorter than this end without a notification: the user was most likely waiting for them. */
         const val MIN_SECONDS = 10.0

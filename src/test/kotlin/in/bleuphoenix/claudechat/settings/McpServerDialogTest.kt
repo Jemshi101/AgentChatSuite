@@ -24,7 +24,7 @@ class McpServerDialogTest : BasePlatformTestCase() {
             assertNull(dialog.doValidate())
             dialog.doOKAction()
             val saved = dialog.result!!
-            assertEquals(mapOf("X-Team" to "core", "Authorization" to "Bearer \${CLAUDE_CHAT_MCP_TRACKER}"), saved.headers)
+            assertEquals(mapOf("X-Team" to "core", "Authorization" to "Bearer \${AGENT_CHAT_MCP_TRACKER}"), saved.headers)
             assertEquals("abc123", dialog.key)
             assertEquals(McpScope.USER, saved.scope)
         } finally {
@@ -44,7 +44,7 @@ class McpServerDialogTest : BasePlatformTestCase() {
             dialog.doOKAction()
             val saved = dialog.result!!
             assertEquals("tracker", saved.name)
-            assertEquals("""{"type":"http","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer ${'$'}{CLAUDE_CHAT_MCP_TRACKER}"}}""", saved.toJson().toString())
+            assertEquals("""{"type":"http","url":"https://mcp.example.com/mcp","headers":{"Authorization":"Bearer ${'$'}{AGENT_CHAT_MCP_TRACKER}"}}""", saved.toJson().toString())
             assertEquals("s3cret", dialog.key)
             assertEquals(setOf(McpKeys.variable("tracker")), McpKeys.referencedBy(saved))
         } finally {
