@@ -135,10 +135,99 @@ find `~/.local/bin/agy` and check that `agy acp --help` works.
 
 (Capabilities are also repeated in snake_case.) `authMethods`: `oauth-personal` (Google account), `oauth-business`
 (Gemini Enterprise), `gemini-api-key`, `agent-platform` (ADC). Not signed in, `session/new` fails with
-`{"code": -32000, "message": "Authentication required"}`; `agy acp --login` signs in.
+`{"code": -32000, "message": "Authentication required"}`.
 
-Sessions not recorded yet: waiting for sign-in.
+### Sign-in
+
+`agy acp --login` prints a Google sign-in link, then waits on stdin for the authorization code (or the address of
+the page the browser lands on) and prints `Logged in as <account>`. Each run has its own PKCE challenge, so the code
+only works for the process that printed the link. The plugin can run it with a pipe, show the link, and ask for the
+code in a dialog.
+
+Recorded 2026-12-01 with CLI 1.5.21, signed in with a personal Google account.
+
+### Start-up
+
+`session/new` returns:
+
+- `modes`: `default` ("Ask before edits and commands"), `accept-edits`, `auto` ("Approve edits and safe commands;
+  ask before irreversible actions"), `plan`.
+- `models`: 20 ids that combine model and thinking level (`gemini-4-neon-high`, `claude-opus-5-5-medium`, …),
+  current `gemini-4-neon-high`.
+- `configOptions`, the same choices split up: `model` (8 models), `thought_level` (`low`, `medium`, `high`,
+  `xhigh` "Extra") and `mode`. `session/set_config_option {"configId": "thought_level", "value": "low"}` works and
+  is answered with a `config_option_update` carrying all options. This is the effort setting.
+
+Then, without being asked: `available_commands_update` (its own `/goal`, `/compact`, `/plan`, `/browser`, … plus
+skills), `usage_update` and `session_info_update` with a title.
+
+### A turn
+
+The same updates as Cursor (`agent_message_chunk`, `agent_thought_chunk`, `tool_call`, `tool_call_update`), plus:
+
+| Update / field | Use |
+|---|---|
+| `usage_update` `{"used", "size"}` | context used and window size (1,048,576): the context ring |
+| `session/prompt` result `usage` | `inputTokens`, `outputTokens`, `cachedReadTokens`, `cachedWriteTokens`, `thoughtTokens`, `totalTokens` |
+| tool `name` and `args` | Antigravity's own tool name (`run_command`, `read_file`, `edit_file`, `write_file`, `update_steps`) beside the ACP `kind` |
+
+No `plan` updates. To-dos come as an `update_steps` tool call (`kind: other`) whose `rawInput.steps` is
+`[{"title", "status"}]`, sent again as each step changes.
+
+- **Edit**: the permission request carries a `diff` of just the replaced lines (`Target` → `Replacement`). The
+  completed `tool_call_update` carries a `diff` with the whole file before and after, as Cursor's does.
+- **Execute**: `rawInput.CommandLine`. On completion `rawOutput: {"output", "exit_code"}`, where `output` begins with
+  `Created At` / `Completed At` / `Command exited with code N` lines before the command's output.
+- **Read**: `rawOutput` is the numbered file text.
+
+Like Cursor, it never called `fs/*` or `terminal/*`: it reads, writes and runs commands itself.
+
+### Permissions
+
+In `default` mode it asks before every command and every edit in the project (reads and its own `brain` folder
+don't ask). Options are just `allow` (`allow_once`) and `deny` (`reject_once`); there's no "always". Its request
+ids are strings (`"1"`, `"2"`, …). The `toolCall` in the request is a full `tool_call` update, including the
+`diff`.
+
+Denied, the tool call ends `failed` with `rawOutput` "permission check failed for write_file … user denied
+permission … Do not attempt to circumvent this denial…", the file is untouched, and the turn ends with no reply text.
+
+### Plan mode
+
+`session/set_mode {"modeId": "plan"}` (answered with `current_mode_update`). Asked to add a function, it explored
+(asking before each command), then wrote `~/.gemini/antigravity-cli/brain/<session id>/implementation_plan.md` with
+its `write_file` tool. That arrives as an ordinary edit tool call whose `diff` holds the whole plan; it didn't ask
+permission. It then asked its questions in the reply and ended the turn: approval is a chat message, not a request.
+There are no Antigravity extension methods in any recording.
+
+Build: `session/set_mode default`, then "Approved as proposed. Build the plan." It edited the file (asking first),
+compiled and ran it, kept `update_steps` current, and wrote `walkthrough.md` beside the plan. So the plugin shows
+the `implementation_plan.md` edit as the plan card, and **Build** switches mode and sends the approval prompt.
+
+### History
+
+`session/list {"cwd"}` returned sessions from **all** folders (`sessionId`, `cwd`, `title`, `updatedAt`): the plugin
+must filter by `cwd`. `session/load` replays the chat (`user_message_chunk`, tool calls, replies) and the agent
+remembers it.
+
+Logs: `~/.gemini/antigravity-cli/log/acp-*.log`.
 
 ## Copilot and Codex
 
 Installed (Copilot CLI 1.0.117, `copilot --acp`; Codex CLI 0.172.0 with `codex-acp`), not signed in or recorded yet.
+
+## Across agents so far
+
+| | Cursor | Antigravity |
+|---|---|---|
+| Writes files and runs commands | itself | itself |
+| Review baseline | whole-file `diff` on the completed edit | the same |
+| Asks before edits | no (allowlist) | yes, in `default` mode |
+| Permission options | once, always, reject | allow, deny |
+| Modes | `agent`, `plan`, `ask` | `default`, `accept-edits`, `auto`, `plan` |
+| Effort | inside the model id | `thought_level` config option |
+| Plan approval | `cursor/create_plan` request | chat reply after `implementation_plan.md` |
+| To-dos | ACP `plan` updates | `update_steps` tool call |
+| Context usage | not reported | `usage_update` |
+| Request ids | numbers, starting at 0 | strings |
+| `session/list` | filtered by `cwd` | every folder |

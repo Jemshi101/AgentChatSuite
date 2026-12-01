@@ -214,6 +214,8 @@ def main():
     parser.add_argument("--timeout", type=float, default=300, help="seconds to wait for each response")
     parser.add_argument("--mode", help="session/set_mode to this mode id before the prompts")
     parser.add_argument("--model", help="session/set_model to this model id before the prompts")
+    parser.add_argument("--config", action="append", default=[], metavar="ID=VALUE",
+                        help="session/set_config_option before the prompts (repeatable)")
     parser.add_argument("--load", metavar="SESSION_ID", help="session/load this session instead of session/new")
     parser.add_argument("--list", action="store_true", help="call session/list after the session starts")
     parser.add_argument("--plan-outcome", default="accepted", help="answer to cursor/create_plan (accepted, rejected, …)")
@@ -250,6 +252,11 @@ def main():
         if args.model:
             recorder.request("session/set_model", {"sessionId": session_id, "modelId": args.model}, timeout=60)
             print(f"session/set_model: {args.model}", file=sys.stderr)
+        for option in args.config:
+            config_id, _, value = option.partition("=")
+            recorder.request("session/set_config_option", {"sessionId": session_id, "configId": config_id, "value": value},
+                             timeout=60)
+            print(f"session/set_config_option: {config_id}={value}", file=sys.stderr)
         for text in args.prompt:
             print(f"\n>>> {text}", file=sys.stderr)
             result = recorder.request("session/prompt", {"sessionId": session_id, "prompt": [{"type": "text", "text": text}]})
