@@ -1,0 +1,77 @@
+package `in`.bleuphoenix.agentchat.agent.acp
+
+import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.AgentSession
+import `in`.bleuphoenix.agentchat.ui.PermissionMode
+import java.io.File
+import java.nio.file.Files
+
+/**
+ * [AcpSession] with the real, signed-in agents, in a one-file Kotlin project. Skipped unless asked for, since it
+ * uses the agents' accounts:
+ *
+ *     ./gradlew test --tests '*AcpLiveTest*' -Pagentchat.liveAcp=cursor,antigravity
+ */
+class AcpLiveTest : BasePlatformTestCase() {
+
+    private val agents = System.getProperty("agentchat.liveAcp").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    private val events = mutableListOf<AgentEvent>()
+
+    fun `test Cursor answers, and its edit can be reviewed`() = live("cursor", CursorProfile)
+
+    fun `test Antigravity answers, and its edit can be reviewed`() = live("antigravity", AntigravityProfile)
+
+    private fun live(id: String, profile: AcpProfile) {
+        if (id !in agents) return
+        val dir = Files.createTempDirectory("acp-live-$id").toFile()
+        val file = File(dir, "Greeting.kt").apply {
+            writeText("package sample\n\nfun greeting(name: String? = null): String = \"Helo, \${name ?: \"world\"}!\"\n")
+        }
+        lateinit var session: AcpSession
+        session = AcpSession(profile, dir.path, object : AgentSession.Listener {
+            override fun onEvents(events: List<AgentEvent>) {
+                events.forEach { event ->
+                    println("[$id] $event".take(300))
+                    // As the user would: allow what the agent asks.
+                    if (event is AgentEvent.PermissionRequested) Thread { session.answerPermission(event.requestId, true, event.input) }.start()
+                }
+                synchronized(this@AcpLiveTest.events) { this@AcpLiveTest.events += events }
+            }
+
+            override fun onExit(exitCode: Int, stderr: String) = println("[$id] exited $exitCode: $stderr")
+        })
+        Disposer.register(testRootDisposable, session)
+        try {
+            session.setMode(PermissionMode.CHOICES.first { it.id == "manual" })
+
+            session.sendUserMessage("What does Greeting.kt do? Answer in one sentence.", emptyList())
+            val first = awaitTurn(1)
+            assertFalse("$first", first.failed)
+            assertTrue("a reply", snapshot().any { it is AgentEvent.TextDelta })
+
+            session.sendUserMessage("Fix the typo in Greeting.kt. Change nothing else.", emptyList())
+            val second = awaitTurn(2)
+            assertFalse("$second", second.failed)
+            val edit = snapshot().filterIsInstance<AgentEvent.ToolFinished>().lastOrNull { it.raw?.has("originalFile") == true }
+            assertNotNull("an edit with the file before it", edit)
+            assertTrue(edit!!.raw!!.get("originalFile").asString.contains("Helo,"))
+            assertTrue(file.readText().contains("Hello,"))
+        } finally {
+            Disposer.dispose(session)
+            dir.deleteRecursively()
+        }
+    }
+
+    private fun snapshot(): List<AgentEvent> = synchronized(events) { events.toList() }
+
+    private fun awaitTurn(count: Int): AgentEvent.TurnEnded {
+        val deadline = System.currentTimeMillis() + 240_000
+        while (snapshot().count { it is AgentEvent.TurnEnded } < count) {
+            if (System.currentTimeMillis() > deadline) fail("No turn end after 4 minutes")
+            Thread.sleep(200)
+        }
+        return snapshot().filterIsInstance<AgentEvent.TurnEnded>()[count - 1]
+    }
+}

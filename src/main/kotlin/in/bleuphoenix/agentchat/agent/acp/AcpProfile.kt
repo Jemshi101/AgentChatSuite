@@ -1,0 +1,117 @@
+package `in`.bleuphoenix.agentchat.agent.acp
+
+import com.google.gson.JsonObject
+import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.cli.ClaudeCli
+import `in`.bleuphoenix.agentchat.ui.DebugMode
+import `in`.bleuphoenix.agentchat.ui.PermissionMode
+import java.io.File
+
+/**
+ * What differs between ACP agents: how to start them, their modes, effort and plans (see docs/PROTOCOL-acp.md).
+ * The protocol itself is [AcpSession]'s.
+ */
+abstract class AcpProfile(val id: String, val displayName: String) {
+
+    /** The agent's executable, or null when it isn't installed. */
+    abstract fun executable(): String?
+
+    /** Arguments that start its ACP server. */
+    abstract val arguments: List<String>
+
+    /** What to tell the user when the agent isn't installed or signed in. */
+    abstract val installHint: String
+    abstract val signInHint: String
+
+    /** The agent's mode id for the chat's [mode]. */
+    abstract fun modeFor(mode: PermissionMode): String
+
+    /** The mode a plan is built in. */
+    abstract fun buildMode(autoAcceptEdits: Boolean): String
+
+    /** The `session/set_config_option` id of the effort setting, and its value for the chat's [level]. */
+    open val effortOption: String? = null
+    open fun effortValue(level: String): String = level
+
+    /** A plan the agent presented in its own request [method] (Cursor's `cursor/create_plan`), or null. */
+    open fun planRequest(method: String, params: JsonObject): AgentEvent.PlanProposed? = null
+
+    /** The answer to the agent's plan request. */
+    open fun planAnswer(accepted: Boolean): JsonObject = JsonObject()
+
+    /** Extension requests that only need an empty answer (notices sent with an id). */
+    open val noticeRequests: Set<String> = emptySet()
+
+    /** Whether [path] is a plan the agent writes as a file (Antigravity's `implementation_plan.md`). */
+    open fun isPlanFile(path: String): Boolean = false
+
+    /** The message that asks the agent to build an approved [plan]. */
+    open fun buildPrompt(plan: String): String =
+        "The plan is approved. Implement it as written below, including any edits I made to it. Don't edit the plan " +
+            "itself.\n\n$plan"
+
+    protected fun firstExecutable(vararg paths: String, onPath: List<String> = emptyList()): String? =
+        paths.map { it.replaceFirst("~", System.getProperty("user.home")) }.firstOrNull { File(it).canExecute() }
+            ?: onPath.firstNotNullOfOrNull { ClaudeCli.findInPath(it) }
+}
+
+/** Cursor's `agent acp`. Writes files and runs commands itself; asks only for what its allowlist doesn't allow. */
+object CursorProfile : AcpProfile("cursor", "Cursor") {
+    override fun executable() = firstExecutable("~/.local/bin/agent", "~/.local/bin/cursor-agent", onPath = listOf("agent", "cursor-agent"))
+    override val arguments = listOf("acp")
+    override val installHint = "Install the Cursor CLI (curl https://cursor.com/install -fsS | bash)."
+    override val signInHint = "Run `agent login` in a terminal to sign in to Cursor."
+
+    override fun modeFor(mode: PermissionMode) = when (mode.id) {
+        "plan" -> "plan"
+        "ask" -> "ask"
+        else -> "agent"
+    }
+
+    override fun buildMode(autoAcceptEdits: Boolean) = "agent"
+
+    override fun planRequest(method: String, params: JsonObject): AgentEvent.PlanProposed? {
+        if (method != "cursor/create_plan") return null
+        val plan = params.get("plan")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
+        val name = params.get("name")?.takeIf { it.isJsonPrimitive }?.asString
+        // The card's title comes from the plan's first heading; Cursor's name is the better one when it has none.
+        val text = if (name != null && !plan.trimStart().startsWith("#")) "# $name\n\n$plan" else plan
+        return AgentEvent.PlanProposed("", text, null, params)
+    }
+
+    override fun planAnswer(accepted: Boolean) = JsonObject().apply {
+        add("outcome", JsonObject().apply { addProperty("outcome", if (accepted) "accepted" else "rejected") })
+    }
+
+    override val noticeRequests = setOf("cursor/update_todos", "cursor/task", "cursor/generate_image")
+}
+
+/**
+ * Antigravity's `agy acp`. The editor's own `agy` (in `.antigravity/antigravity/bin`) launches the editor, not the
+ * agent, and is often first on the PATH, so the CLI's install location is checked first and the editor's skipped.
+ */
+object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
+    override fun executable() = firstExecutable("~/.local/bin/agy")
+        ?: ClaudeCli.findInPath("agy")?.takeUnless { it.contains(".antigravity") }
+
+    override val arguments = listOf("acp")
+    override val installHint = "Install the Antigravity CLI (curl -fsSL https://antigravity.google/cli/install.sh | bash)."
+    override val signInHint = "Run `~/.local/bin/agy acp --login` in a terminal to sign in to Antigravity."
+
+    override fun modeFor(mode: PermissionMode) = when (mode.id) {
+        "plan" -> "plan"
+        "acceptEdits" -> "accept-edits"
+        "auto" -> "auto"
+        // Ask and Debug run in default, which asks before each edit and command: the chat declines them in Ask.
+        "ask", DebugMode.ID -> "default"
+        else -> "default"
+    }
+
+    override fun buildMode(autoAcceptEdits: Boolean) = if (autoAcceptEdits) "accept-edits" else "default"
+
+    override val effortOption = "thought_level"
+    override fun effortValue(level: String) = if (level == "max") "xhigh" else level
+
+    override fun isPlanFile(path: String) =
+        path.replace('\\', '/').let { it.contains("/antigravity-cli/brain/") && it.endsWith("/implementation_plan.md") }
+}

@@ -148,6 +148,11 @@ class ChatEventReducer(
             is AgentEvent.BackgroundRunning -> onBackgroundRunning(event)
             is AgentEvent.PermissionRequested -> onPermissionRequested(event)
             is AgentEvent.PlanProposed -> onPlanProposed(event)
+            is AgentEvent.TurnStarted -> {
+                turnActive = true
+                stopRequested = false
+                busy(event.status)
+            }
             is AgentEvent.TurnEnded -> onTurnEnded(event)
         }
     }
@@ -232,6 +237,7 @@ class ChatEventReducer(
         // The agent's next step, which reads any message sent while it worked.
         unreadMessages = false
         val item = toolItems[event.id] ?: return
+        event.filePath?.let { item.filePath = it }
         item.result = event.text.ifEmpty { "(no output)" }
         item.endedAt = System.currentTimeMillis()
         event.backgroundTaskId?.let { id ->

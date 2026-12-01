@@ -1,0 +1,251 @@
+package `in`.bleuphoenix.agentchat.agent.acp
+
+import com.google.gson.JsonArray
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.cli.SlashCommand
+import `in`.bleuphoenix.agentchat.ui.AlwaysAllowOption
+import `in`.bleuphoenix.agentchat.ui.TaskStatus
+
+/**
+ * Turns an ACP agent's `session/update` notifications and permission requests into [AgentEvent]s (see
+ * docs/PROTOCOL-acp.md). One per chat.
+ *
+ * Tool calls get the names the chat already knows (`Edit`, `Bash`, `Read`, `Grep`, …) from their ACP `kind`, and
+ * inputs with the fields it reads (`command`, `file_path`, and for edits `old_string` / `new_string`), so review,
+ * read-only approval and Ask mode work as they do for Claude. A finished edit reports the file before the change as
+ * `originalFile`, as Claude's `tool_use_result` does.
+ */
+class AcpTranslator {
+
+    private class Tool(var kind: String?, var title: String?, var rawInput: JsonObject?, var locations: JsonArray?) {
+        var started = false
+        var finished = false
+    }
+
+    private val tools = HashMap<String, Tool>()
+
+    // The reply text block being streamed; a tool call or thought ends it.
+    private var textId: String? = null
+    private var texts = 0
+
+    // ACP plans replace the whole list each time; to-dos are matched by position.
+    private var todos = emptyList<Pair<String, TaskStatus>>()
+
+    /** The context window from `usage_update`, reported with the turn's end. */
+    private var contextWindow: Long? = null
+
+    fun update(update: JsonObject): List<AgentEvent> {
+        val out = mutableListOf<AgentEvent>()
+        when (update.str("sessionUpdate")) {
+            "agent_message_chunk" -> update.obj("content")?.takeIf { it.str("type") == "text" }?.str("text")?.let { text ->
+                val id = textId ?: "acp-text-${++texts}".also {
+                    textId = it
+                    out += AgentEvent.TextStarted(it)
+                }
+                out += AgentEvent.TextDelta(id, text)
+            }
+            "agent_thought_chunk" -> {
+                textId = null
+                out += AgentEvent.Status("Thinking…")
+            }
+            "tool_call", "tool_call_update" -> {
+                textId = null
+                onTool(update, out)
+            }
+            "plan" -> onPlan(update.arr("entries") ?: JsonArray(), out)
+            "available_commands_update" -> out += AgentEvent.CommandsChanged(
+                update.arr("availableCommands").orEmpty().map { command ->
+                    SlashCommand(command.str("name").orEmpty(), command.str("description").orEmpty(), command.obj("input")?.str("hint").orEmpty())
+                },
+            )
+            "usage_update" -> {
+                update.long("size")?.let { contextWindow = it }
+                update.long("used")?.let { out += AgentEvent.ContextUsed(it) }
+            }
+            // The chat's own mode is the source of truth; user_message_chunk only comes in replays.
+        }
+        return out
+    }
+
+    private fun onTool(update: JsonObject, out: MutableList<AgentEvent>) {
+        val id = update.str("toolCallId") ?: return
+        // A new call reusing a finished call's id starts over.
+        if (update.str("sessionUpdate") == "tool_call" && tools[id]?.finished == true) tools.remove(id)
+        val tool = tools.getOrPut(id) { Tool(null, null, null, null) }
+        update.str("kind")?.let { tool.kind = it }
+        update.str("title")?.let { tool.title = it }
+        update.obj("rawInput")?.let { tool.rawInput = it }
+        update.arr("locations")?.let { tool.locations = it }
+        if (!tool.started) {
+            tool.started = true
+            val input = input(tool, diff(update))
+            out += AgentEvent.ToolStarted(
+                id = id,
+                name = name(tool),
+                summary = tool.title.orEmpty(),
+                input = input,
+                filePath = input.str("file_path"),
+                diffable = false,
+                isShell = tool.kind == "execute",
+            )
+        }
+        val status = update.str("status")
+        if ((status == "completed" || status == "failed") && !tool.finished) {
+            tool.finished = true
+            val diff = diff(update)
+            val raw = diff?.let { d ->
+                JsonObject().apply {
+                    val old = d.str("oldText")
+                    if (old == null) addProperty("type", "create") else addProperty("originalFile", old)
+                }
+            }
+            out += AgentEvent.ToolFinished(
+                id = id,
+                text = resultText(update),
+                isError = status == "failed",
+                raw = raw,
+                filePath = diff?.str("path"),
+            )
+        }
+    }
+
+    /** A permission request: the tool call it's about, and the options to choose from. */
+    fun permission(requestId: String, params: JsonObject): AgentEvent.PermissionRequested {
+        val call = params.obj("toolCall") ?: JsonObject()
+        val tool = call.str("toolCallId")?.let(tools::get) ?: Tool(null, null, null, null)
+        call.str("kind")?.let { tool.kind = it }
+        call.str("title")?.let { tool.title = it }
+        call.obj("rawInput")?.let { tool.rawInput = it }
+        call.arr("locations")?.let { tool.locations = it }
+        val diff = diff(call)
+        val input = input(tool, diff)
+        val options = params.arr("options").orEmpty()
+        val name = name(tool)
+        return AgentEvent.PermissionRequested(
+            requestId = requestId,
+            toolName = name,
+            displayName = tool.title ?: name,
+            detail = input.str("command") ?: input.str("file_path") ?: tool.title.orEmpty(),
+            // Why the agent asked, e.g. Cursor's "Not in allowlist: echo".
+            reason = contentText(call).takeIf { it.isNotBlank() },
+            input = input,
+            alwaysOptions = options.filter { it.str("kind") == "allow_always" }.map { option ->
+                AlwaysAllowOption(option.str("name") ?: "Allow always", "Remembered by the agent", option)
+            },
+            reviewable = diff != null,
+        )
+    }
+
+    /** The turn ended with ACP [stopReason]; [durationMs] measured by the session. */
+    fun turnEnded(stopReason: String?, durationMs: Long): AgentEvent.TurnEnded {
+        textId = null
+        return when (stopReason) {
+            "end_turn", null -> AgentEvent.TurnEnded(failed = false, durationMs = durationMs, contextWindow = contextWindow)
+            "max_turn_requests" -> AgentEvent.TurnEnded(failed = false, turnLimit = true, durationMs = durationMs, contextWindow = contextWindow)
+            "cancelled" -> AgentEvent.TurnEnded(failed = true, subtype = stopReason, durationMs = durationMs, contextWindow = contextWindow)
+            else -> AgentEvent.TurnEnded(
+                failed = true,
+                message = when (stopReason) {
+                    "max_tokens" -> "The reply reached the agent's output limit."
+                    "refusal" -> "The agent declined to continue."
+                    else -> "Turn ended: $stopReason"
+                },
+                subtype = stopReason,
+                durationMs = durationMs,
+                contextWindow = contextWindow,
+            )
+        }
+    }
+
+    fun turnFailed(message: String): AgentEvent.TurnEnded {
+        textId = null
+        return AgentEvent.TurnEnded(failed = true, message = message, contextWindow = contextWindow)
+    }
+
+    private fun onPlan(entries: JsonArray, out: MutableList<AgentEvent>) {
+        val next = entries.mapNotNull { it.takeIf { it.isJsonObject }?.asJsonObject }.mapIndexed { index, entry ->
+            val status = when (entry.str("status")) {
+                "in_progress" -> TaskStatus.InProgress
+                "completed" -> TaskStatus.Completed
+                else -> TaskStatus.Pending
+            }
+            Triple("plan-$index", entry.str("content").orEmpty(), status)
+        }
+        next.forEachIndexed { index, (id, subject, status) ->
+            if (index >= todos.size) out += AgentEvent.TodoAdded(id, subject, null)
+            out += AgentEvent.TodoUpdated(id, subject, null, status)
+        }
+        (next.size until todos.size).forEach { out += AgentEvent.TodoRemoved(todos[it].first) }
+        todos = next.map { it.first to it.third }
+    }
+
+    companion object {
+        /** The chat's tool name for an ACP tool kind. */
+        fun name(kind: String?, title: String?): String = when (kind) {
+            "edit" -> "Edit"
+            "delete" -> "Delete"
+            "move" -> "Move"
+            "read" -> "Read"
+            "search" -> "Grep"
+            "execute" -> "Bash"
+            "fetch" -> "WebFetch"
+            "think" -> "Think"
+            else -> title?.takeIf { it.isNotBlank() && it.length <= 40 } ?: "Tool"
+        }
+
+        private fun name(tool: Tool) = name(tool.kind, tool.rawInput?.str("_toolName") ?: tool.title)
+
+        /** The first `diff` content of a tool call. */
+        private fun diff(call: JsonObject): JsonObject? =
+            call.arr("content").orEmpty().firstOrNull { it.str("type") == "diff" }
+
+        /**
+         * The agent's raw input plus the fields the chat reads: `command` for commands (Antigravity calls it
+         * `CommandLine`), `file_path` from the first location or diff, and for edits Claude's Edit fields, so the
+         * change can be reviewed before it's allowed.
+         */
+        private fun input(tool: Tool, diff: JsonObject?): JsonObject {
+            val input = tool.rawInput?.deepCopy() ?: JsonObject()
+            if (tool.kind == "execute" && input.str("command") == null) {
+                (input.str("CommandLine") ?: input.get("command")?.takeIf { it.isJsonArray }?.asJsonArray?.joinToString(" ") { it.asString } ?: tool.title)
+                    ?.let { input.addProperty("command", it) }
+            }
+            val path = diff?.str("path")
+                ?: tool.locations.orEmpty().firstOrNull()?.str("path")
+                ?: input.str("path") ?: input.str("Path")
+            if (path != null && input.str("file_path") == null) input.addProperty("file_path", path)
+            if (diff != null) {
+                input.addProperty("old_string", diff.str("oldText").orEmpty())
+                input.addProperty("new_string", diff.str("newText").orEmpty())
+            }
+            return input
+        }
+
+        private fun contentText(call: JsonObject): String = call.arr("content").orEmpty()
+            .filter { it.str("type") == "content" }
+            .mapNotNull { it.obj("content")?.takeIf { c -> c.str("type") == "text" }?.str("text") }
+            .joinToString("\n")
+
+        /** A finished tool call's output: its text content, or Cursor's `{exitCode, stdout, stderr}`. */
+        private fun resultText(update: JsonObject): String {
+            contentText(update).takeIf { it.isNotBlank() }?.let { return it }
+            val raw = update.get("rawOutput") ?: return ""
+            if (raw.isJsonPrimitive) return raw.asString
+            val output = raw.takeIf { it.isJsonObject }?.asJsonObject ?: return ""
+            output.str("output")?.let { return it }
+            return listOfNotNull(output.str("stdout"), output.str("stderr")).filter { it.isNotBlank() }.joinToString("\n")
+        }
+
+        private fun JsonArray?.orEmpty(): List<JsonObject> =
+            this?.mapNotNull { it.takeIf(JsonElement::isJsonObject)?.asJsonObject }.orEmpty()
+
+        internal fun JsonObject.str(key: String): String? = get(key)?.takeIf { it.isJsonPrimitive }?.asString
+        internal fun JsonObject.obj(key: String): JsonObject? = get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+
+        /** [key]'s array; null when it's missing or not an array (`content` is an object in message chunks). */
+        internal fun JsonObject.arr(key: String): JsonArray? = get(key)?.takeIf { it.isJsonArray }?.asJsonArray
+        private fun JsonObject.long(key: String): Long? = get(key)?.takeIf { it.isJsonPrimitive }?.asLong
+    }
+}

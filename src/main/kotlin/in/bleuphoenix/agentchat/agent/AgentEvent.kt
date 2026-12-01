@@ -86,7 +86,8 @@ sealed interface AgentEvent {
 
     /**
      * A tool call ended. [raw] is the agent's own result details (Claude: `tool_use_result`, which for edits holds
-     * the file before the change). [backgroundTaskId] and [outputFile] are set for a command moved to the background.
+     * the file before the change as `originalFile`). [backgroundTaskId] and [outputFile] are set for a command moved
+     * to the background. [filePath] names the file when the call's start didn't.
      */
     data class ToolFinished(
         val id: String?,
@@ -95,6 +96,7 @@ sealed interface AgentEvent {
         val raw: JsonObject? = null,
         val backgroundTaskId: String? = null,
         val outputFile: String? = null,
+        val filePath: String? = null,
     ) : AgentEvent
 
     /** Progress of a sub-agent started by tool call [toolId]. Null fields are unchanged. */
@@ -151,7 +153,10 @@ sealed interface AgentEvent {
     /** A plan waiting for the user's decision. */
     data class PlanProposed(val requestId: String, val plan: String, val planFilePath: String?, val input: JsonObject) : AgentEvent
 
-    // --- end of turn ---------------------------------------------------------------------------------------------
+    // --- turns ---------------------------------------------------------------------------------------------------
+
+    /** The agent works without a new user message (e.g. building a plan approved after its turn ended). */
+    data class TurnStarted(val status: String) : AgentEvent
 
     /**
      * The turn is over. [turnLimit] when it paused at the step limit ([turns] taken); [failed] otherwise when it

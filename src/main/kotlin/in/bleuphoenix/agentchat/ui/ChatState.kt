@@ -196,10 +196,13 @@ class ToolItem(
     val inputJson: String,
     val input: JsonObject?,
     /** A file the summary refers to, opened when the summary is clicked. */
-    val filePath: String?,
+    filePath: String?,
     /** Whether a "Diff" action makes sense after the call ran. */
     val diffable: Boolean,
 ) : ChatItem(key) {
+    /** Set later when the agent names the file only once the call has run (ACP agents). */
+    var filePath by mutableStateOf(filePath)
+
     var status by mutableStateOf(ToolStatus.Running)
     var result by mutableStateOf<String?>(null)
 

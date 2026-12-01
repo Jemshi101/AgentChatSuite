@@ -1,0 +1,138 @@
+"""
+A stand-in for an ACP agent (`agent acp`, `agy acp`), for AcpSessionTest, using the shapes recorded in
+docs/PROTOCOL-acp.md. It records every message it receives in received.jsonl next to this script. Its own requests
+use ids from 0, as Cursor's do, so ids clash with the client's on purpose.
+
+- initialize: loadSession, no resume; session/new: session "fake-1" in mode "agent"
+- session/load: replays one user message and one reply (the client should drop them), then answers
+- session/set_mode, session/set_model, session/set_config_option: {} (set_mode also sends current_mode_update)
+- a prompt, by its text:
+  - "EDIT <path>": changes "old" to "new" in that file, reported as an edit with a whole-file diff
+  - "ASK": asks permission for a command (allow once / always / reject), runs it only if allowed
+  - "PLAN": sends Cursor's blocking cursor/create_plan and ends the turn once answered
+  - "PLANFILE": writes an Antigravity-style implementation_plan.md and ends the turn
+  - "WAIT": holds the turn until session/cancel, then ends it as cancelled
+  - anything else: replies "echo: <text>" in two chunks, with a plan update and a usage update
+"""
+import json, os, sys, threading
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+lock = threading.Lock()
+SESSION = "fake-1"
+next_id = [0]
+waiting = {}   # our request id -> callback(result)
+held = []      # prompt ids held by WAIT
+
+
+def record(msg):
+    with open(os.path.join(HERE, "received.jsonl"), "a") as f:
+        f.write(json.dumps(msg) + "\n")
+
+
+def send(obj):
+    with lock:
+        sys.stdout.write(json.dumps(obj) + "\n")
+        sys.stdout.flush()
+
+
+def respond(rid, result):
+    send({"jsonrpc": "2.0", "id": rid, "result": result})
+
+
+def update(u):
+    send({"jsonrpc": "2.0", "method": "session/update", "params": {"sessionId": SESSION, "update": u}})
+
+
+def ask(method, params, callback):
+    rid = next_id[0]
+    next_id[0] += 1
+    waiting[rid] = callback
+    send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params})
+
+
+def end(rid, reason="end_turn"):
+    respond(rid, {"stopReason": reason})
+
+
+def prompt(rid, text):
+    if text.startswith("EDIT "):
+        path = text[5:].strip()
+        old = open(path).read()
+        new = old.replace("old", "new")
+        update({"sessionUpdate": "tool_call", "toolCallId": "call-1\nfc_1", "title": "Edit", "kind": "edit", "status": "pending", "rawInput": {}})
+        open(path, "w").write(new)
+        update({"sessionUpdate": "tool_call_update", "toolCallId": "call-1\nfc_1", "status": "completed",
+                "content": [{"type": "diff", "path": path, "oldText": old, "newText": new}]})
+        update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Edited."}})
+        end(rid)
+    elif text == "ASK":
+        call = {"toolCallId": "call-2", "title": "`echo hi`", "kind": "execute", "status": "pending", "rawInput": {"command": "echo hi"}}
+        update(dict(call, sessionUpdate="tool_call"))
+        options = [{"optionId": "allow-once", "name": "Allow once", "kind": "allow_once"},
+                   {"optionId": "allow-always", "name": "Allow always", "kind": "allow_always"},
+                   {"optionId": "reject-once", "name": "Reject", "kind": "reject_once"}]
+        def answered(result):
+            outcome = result.get("outcome", {})
+            if outcome.get("outcome") == "selected" and outcome.get("optionId", "").startswith("allow"):
+                update({"sessionUpdate": "tool_call_update", "toolCallId": "call-2", "status": "completed",
+                        "rawOutput": {"exitCode": 0, "stdout": "hi\n", "stderr": ""}})
+            else:
+                update({"sessionUpdate": "tool_call_update", "toolCallId": "call-2", "status": "failed"})
+            end(rid)
+        ask("session/request_permission", {"sessionId": SESSION, "options": options,
+            "toolCall": dict(call, content=[{"type": "content", "content": {"type": "text", "text": "Not in allowlist: echo"}}])}, answered)
+    elif text == "PLAN":
+        ask("cursor/create_plan", {"toolCallId": "call-3", "name": "Add farewell", "overview": "One function.",
+            "plan": "Add farewell(name) next to greeting.", "todos": [], "isProject": False, "phases": []},
+            lambda result: end(rid))
+    elif text == "PLANFILE":
+        path = os.path.join(HERE, "home", ".gemini", "antigravity-cli", "brain", SESSION, "implementation_plan.md")
+        plan = "# Add farewell\n\nAdd farewell(name)."
+        update({"sessionUpdate": "tool_call", "toolCallId": "call-4", "title": "File implementation_plan.md", "kind": "edit", "status": "in_progress",
+                "locations": [{"path": path}], "rawInput": {"Path": path}})
+        update({"sessionUpdate": "tool_call_update", "toolCallId": "call-4", "status": "completed",
+                "content": [{"type": "diff", "path": path, "newText": plan}]})
+        update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Please review the plan."}})
+        end(rid)
+    elif text == "WAIT":
+        held.append(rid)
+    else:
+        update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "echo: "}})
+        update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": text}})
+        update({"sessionUpdate": "plan", "entries": [{"content": "Reply", "priority": "medium", "status": "completed"}]})
+        update({"sessionUpdate": "usage_update", "used": 1200, "size": 200000})
+        end(rid)
+
+
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    msg = json.loads(line)
+    record(msg)
+    method, rid, params = msg.get("method"), msg.get("id"), msg.get("params", {})
+    if method is None:
+        callback = waiting.pop(rid, None)
+        if callback:
+            threading.Thread(target=callback, args=(msg.get("result", {}),), daemon=True).start()
+    elif method == "initialize":
+        respond(rid, {"protocolVersion": 1, "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"list": {}}}, "authMethods": []})
+    elif method in ("session/new", "session/load"):
+        if method == "session/load":
+            update({"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "earlier"}})
+            update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "replayed"}})
+        modes = {"currentModeId": "agent", "availableModes": [{"id": "agent", "name": "Agent"}, {"id": "plan", "name": "Plan"}, {"id": "ask", "name": "Ask"}]}
+        respond(rid, {"sessionId": SESSION, "modes": modes} if method == "session/new" else {"modes": modes})
+    elif method == "session/set_mode":
+        update({"sessionUpdate": "current_mode_update", "currentModeId": params.get("modeId")})
+        respond(rid, {})
+    elif method in ("session/set_model", "session/set_config_option"):
+        respond(rid, {})
+    elif method == "session/prompt":
+        text = "".join(block.get("text", "") for block in params.get("prompt", []) if block.get("type") == "text")
+        threading.Thread(target=prompt, args=(rid, text), daemon=True).start()
+    elif method == "session/cancel":
+        while held:
+            end(held.pop(), "cancelled")
+    elif rid is not None:
+        send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "Method not found: " + method}})

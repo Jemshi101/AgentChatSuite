@@ -10,6 +10,7 @@ import `in`.bleuphoenix.agentchat.agent.AgentSession
 import `in`.bleuphoenix.agentchat.agent.McpControl
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import `in`.bleuphoenix.agentchat.ui.McpStatus
+import `in`.bleuphoenix.agentchat.ui.PermissionMode
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -147,7 +148,10 @@ class ClaudeSession(private val workDir: String, private val listener: AgentSess
      * Changes the permission mode (CLI `--permission-mode` values). A running session switches immediately;
      * otherwise the mode applies when the process starts.
      */
-    override fun setPermissionMode(mode: String) {
+    /** Runs in the mode's `--permission-mode` ([PermissionMode.cliId]); Ask and Debug are kept by the chat itself. */
+    override fun setMode(mode: PermissionMode) = setPermissionMode(mode.cliId)
+
+    private fun setPermissionMode(mode: String) {
         permissionMode = mode
         if (process?.isAlive != true) return
         write(JsonObject().apply {

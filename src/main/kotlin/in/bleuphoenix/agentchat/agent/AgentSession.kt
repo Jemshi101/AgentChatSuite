@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.intellij.openapi.Disposable
 import `in`.bleuphoenix.agentchat.ui.McpStatus
+import `in`.bleuphoenix.agentchat.ui.PermissionMode
 
 /**
  * One chat with an agent, running in the agent's CLI. Calls may block on the CLI's pipe: make them off the EDT.
@@ -41,8 +42,8 @@ interface AgentSession : Disposable {
         denyMessage: String = DEFAULT_DENIAL,
     )
 
-    /** The permission mode, as the agent names it. Applies now, or when the session starts. */
-    fun setPermissionMode(mode: String)
+    /** The chat's mode; each agent maps it to its own. Applies now, or when the session starts. */
+    fun setMode(mode: PermissionMode)
 
     fun setModel(value: String)
 

@@ -19,7 +19,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.util.concurrency.SequentialTaskExecutor
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSession
-import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
+import `in`.bleuphoenix.agentchat.agent.AgentBackends
 import `in`.bleuphoenix.agentchat.cli.ClaudeLogin
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
@@ -145,7 +145,7 @@ class ChatPanel(
         },
     )
 
-    private val session: AgentSession = ClaudeBackend.newSession(
+    private val session: AgentSession = AgentBackends.byId(System.getProperty(DEV_AGENT)).newSession(
         workDir = workDir,
         listener = object : AgentSession.Listener {
             override fun onEvents(events: List<AgentEvent>) = onEdt {
@@ -189,7 +189,7 @@ class ChatPanel(
             AgentChatSettings.options.permissionMode ?: AgentChatSettings.DEFAULT_PERMISSION_MODE,
         )
         state.mode = defaultMode
-        session.setPermissionMode(defaultMode.cliId)
+        session.setMode(defaultMode)
         state.model = AgentChatSettings.options.model
         state.effort = AgentChatSettings.options.effort
         ChatAppearance.fontPercent = AgentChatSettings.options.chatFontPercent
@@ -938,7 +938,7 @@ class ChatPanel(
     override fun selectMode(mode: PermissionMode) {
         if (mode.id != DebugMode.ID) debugExplained = false
         state.mode = mode
-        toCli { session.setPermissionMode(mode.cliId) }
+        toCli { session.setMode(mode) }
     }
 
     override fun answer(item: PermissionItem, allowed: Boolean, always: AlwaysAllowOption?) {
@@ -1146,6 +1146,9 @@ class ChatPanel(
         const val DEV_AUTO_ATTACH = "agentchat.dev.autoAttach"
         const val DEV_AUTO_RESUME = "agentchat.dev.autoResume"
         const val DEV_AUTO_STEPS = "agentchat.dev.autoSteps"
+
+        /** The agent new chats use, until chats have an agent picker (`./gradlew runIde -Pagent=cursor`). */
+        const val DEV_AGENT = "agentchat.dev.agent"
         val devAutoPromptSent = java.util.concurrent.atomic.AtomicBoolean(false)
         val FILE_EDITING_TOOLS = setOf("Edit", "MultiEdit", "Write", "NotebookEdit")
         val MODEL_COMMAND = Regex("""/model\s+(\S+)""")

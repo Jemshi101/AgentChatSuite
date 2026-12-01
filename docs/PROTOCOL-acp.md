@@ -17,6 +17,8 @@ Recorded 2026-12-01 with Cursor Agent CLI 2026.12.01-2cce722, signed in with a t
  "sessionCapabilities": {"list": {}}}
 ```
 
+`initialize` without `clientInfo.version` fails with "Invalid params".
+
 `authMethods`: one, `cursor_login` ("Run 'agent login' first"). With a logged-in CLI, no `authenticate` call was
 needed. `agent status` prints the account.
 

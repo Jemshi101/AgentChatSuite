@@ -108,6 +108,8 @@ tasks.named<RunIdeTask>("runIde") {
     providers.gradleProperty("autoAttach").orNull?.let { jvmArgs("-Dagentchat.dev.autoAttach=$it") }
     providers.gradleProperty("autoResume").orNull?.let { jvmArgs("-Dagentchat.dev.autoResume=true") }
     providers.gradleProperty("autoSteps").orNull?.let { jvmArgs("-Dagentchat.dev.autoSteps=$it") }
+    // Until chats have an agent picker: -Pagent=cursor or -Pagent=antigravity runs new chats with that agent.
+    providers.gradleProperty("agent").orNull?.let { jvmArgs("-Dagentchat.dev.agent=$it") }
     providers.gradleProperty("testScript").orNull?.let {
         // Compose panels draw through Skia by default, which %takeScreenshot can't capture.
         jvmArgs("-Dtestscript.filename=$it", "-Dcompose.swing.render.on.graphics=true")
@@ -117,4 +119,9 @@ tasks.named<RunIdeTask>("runIde") {
 // Tests write plan files under build/, not the user's ~/.claude/plans (see PlanFiles).
 tasks.named<Test>("test") {
     systemProperty("agentchat.plansDir", layout.buildDirectory.dir("test-plans").get().asFile.path)
+    // AcpLiveTest talks to the installed agents only when asked: -Pagentchat.liveAcp=cursor,antigravity
+    providers.gradleProperty("agentchat.liveAcp").orNull?.let {
+        systemProperty("agentchat.liveAcp", it)
+        outputs.upToDateWhen { false }
+    }
 }

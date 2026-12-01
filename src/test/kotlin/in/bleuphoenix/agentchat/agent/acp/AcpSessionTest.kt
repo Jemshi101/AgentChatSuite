@@ -1,0 +1,227 @@
+package `in`.bleuphoenix.agentchat.agent.acp
+
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.AgentSession
+import `in`.bleuphoenix.agentchat.ui.PermissionMode
+import `in`.bleuphoenix.agentchat.ui.TaskStatus
+import java.io.File
+import java.nio.file.Files
+
+/**
+ * [AcpSession] against a fake ACP agent (`fake-cli/fake_acp_agent.py`) that answers with the shapes recorded from
+ * Cursor and Antigravity (docs/PROTOCOL-acp.md) and records what it receives.
+ */
+class AcpSessionTest : BasePlatformTestCase() {
+
+    private lateinit var dir: File
+    private lateinit var session: AcpSession
+    private val events = java.util.Collections.synchronizedList(mutableListOf<AgentEvent>())
+    private var exits = 0
+
+    /** Cursor's plan request and Antigravity's plan file, so both plan flows can be tried with one fake. */
+    private class FakeProfile(private val launcher: String) : AcpProfile("fake", "Fake") {
+        override fun executable() = launcher
+        override val arguments = emptyList<String>()
+        override val installHint = "Install it."
+        override val signInHint = "Sign in."
+        override fun modeFor(mode: PermissionMode) = CursorProfile.modeFor(mode)
+        override fun buildMode(autoAcceptEdits: Boolean) = "agent"
+        override fun planRequest(method: String, params: JsonObject) = CursorProfile.planRequest(method, params)
+        override fun planAnswer(accepted: Boolean) = CursorProfile.planAnswer(accepted)
+        override fun isPlanFile(path: String) = AntigravityProfile.isPlanFile(path)
+    }
+
+    override fun setUp() {
+        super.setUp()
+        dir = Files.createTempDirectory("fake-acp").toFile()
+        val script = File(dir, "fake_acp_agent.py").apply { writeText(File("src/test/resources/fake-cli/fake_acp_agent.py").readText()) }
+        val launcher = File(dir, "fake-agent").apply {
+            writeText("#!/bin/sh\nexec /usr/bin/python3 -I '${script.path}' \"$@\"\n")
+            setExecutable(true)
+        }
+        session = AcpSession(FakeProfile(launcher.path), dir.path, object : AgentSession.Listener {
+            override fun onEvents(events: List<AgentEvent>) {
+                this@AcpSessionTest.events += events
+            }
+
+            override fun onExit(exitCode: Int, stderr: String) {
+                exits++
+            }
+        })
+        Disposer.register(testRootDisposable, session)
+    }
+
+    override fun tearDown() {
+        try {
+            Disposer.dispose(session)
+            dir.deleteRecursively()
+        } finally {
+            super.tearDown()
+        }
+    }
+
+    fun `test a reply streams as text with its to-dos, usage and the turn's end`() {
+        session.sendUserMessage("hello", emptyList())
+        val end = awaitEvent<AgentEvent.TurnEnded>()
+
+        assertFalse(end.failed)
+        assertEquals(200_000L, end.contextWindow)
+        assertEquals("$events", "echo: hello", events.filterIsInstance<AgentEvent.TextDelta>().joinToString("") { it.text })
+        assertEquals(1, events.filterIsInstance<AgentEvent.TextStarted>().size)
+        assertEquals(AgentEvent.TodoAdded("plan-0", "Reply", null), events.filterIsInstance<AgentEvent.TodoAdded>().single())
+        assertEquals(TaskStatus.Completed, events.filterIsInstance<AgentEvent.TodoUpdated>().single().status)
+        assertEquals(1200L, events.filterIsInstance<AgentEvent.ContextUsed>().single().tokens)
+        assertEquals("fake-1", session.sessionId)
+        assertEquals(listOf("initialize", "session/new", "session/prompt"), receivedMessages().mapNotNull { it.get("method")?.asString })
+    }
+
+    fun `test the chat's mode maps to the agent's when the session starts`() {
+        session.setMode(PermissionMode.CHOICES.first { it.id == "ask" })
+        session.sendUserMessage("hello", emptyList())
+        awaitEvent<AgentEvent.TurnEnded>()
+
+        val setMode = received("session/set_mode").single()
+        assertEquals("ask", setMode.getAsJsonObject("params").get("modeId").asString)
+    }
+
+    fun `test an edit reports the file before it, for review`() {
+        val file = File(dir, "Greeting.kt").apply { writeText("val old = 1\n") }
+        session.sendUserMessage("EDIT ${file.path}", emptyList())
+        awaitEvent<AgentEvent.TurnEnded>()
+
+        val started = events.filterIsInstance<AgentEvent.ToolStarted>().single()
+        assertEquals("Edit", started.name)
+        val finished = events.filterIsInstance<AgentEvent.ToolFinished>().single()
+        assertEquals(file.path, finished.filePath)
+        assertEquals("val old = 1\n", finished.raw?.get("originalFile")?.asString)
+        assertEquals("val new = 1\n", file.readText())
+    }
+
+    fun `test allowing a permission request picks allow once`() {
+        session.sendUserMessage("ASK", emptyList())
+        val request = awaitEvent<AgentEvent.PermissionRequested>()
+        assertEquals("Bash", request.toolName)
+        assertEquals("echo hi", request.detail)
+        assertEquals("Not in allowlist: echo", request.reason)
+        assertEquals(listOf("Allow always"), request.alwaysOptions.map { it.label })
+
+        session.answerPermission(request.requestId, true, request.input)
+        awaitEvent<AgentEvent.TurnEnded>()
+
+        assertEquals("allow-once", answers().single().getAsJsonObject("outcome").get("optionId").asString)
+        val finished = events.filterIsInstance<AgentEvent.ToolFinished>().single()
+        assertFalse(finished.isError)
+        assertEquals("hi\n", finished.text)
+    }
+
+    fun `test allow always and deny pick the agent's options`() {
+        session.sendUserMessage("ASK", emptyList())
+        val first = awaitEvent<AgentEvent.PermissionRequested>()
+        val always = first.alwaysOptions.single()
+        session.answerPermission(first.requestId, true, first.input, JsonArray().apply { add(always.suggestion) })
+        awaitEvent<AgentEvent.TurnEnded>()
+        events.clear()
+
+        session.sendUserMessage("ASK", emptyList())
+        val second = awaitEvent<AgentEvent.PermissionRequested>()
+        session.answerPermission(second.requestId, false, second.input)
+        awaitEvent<AgentEvent.TurnEnded>()
+
+        assertEquals(listOf("allow-always", "reject-once"), answers().map { it.getAsJsonObject("outcome").get("optionId").asString })
+        assertTrue(events.filterIsInstance<AgentEvent.ToolFinished>().single().isError)
+    }
+
+    fun `test an accepted Cursor plan is built in the same turn, with the user's edits`() {
+        session.setMode(PermissionMode.CHOICES.first { it.id == "plan" })
+        session.sendUserMessage("PLAN", emptyList())
+        val plan = awaitEvent<AgentEvent.PlanProposed>()
+        assertTrue(plan.plan.startsWith("# Add farewell"))
+
+        val edited = plan.input.deepCopy().apply { addProperty("plan", "# Add farewell\n\nEdited by the user.") }
+        session.answerPermission(plan.requestId, true, edited)
+        awaitTurns(1)
+
+        assertEquals("accepted", answers().single().getAsJsonObject("outcome").get("outcome").asString)
+        assertEquals(listOf("plan", "agent"), received("session/set_mode").map { it.getAsJsonObject("params").get("modeId").asString })
+        assertEquals(2, received("session/prompt").size)
+        assertTrue(promptText(received("session/prompt").last()).contains("Edited by the user."))
+        assertEquals("one turn: the build continues the planning turn", 1, events.filterIsInstance<AgentEvent.TurnEnded>().size)
+        assertEquals("the chat leaves Plan mode", AgentEvent.ModeReported("default"), events.filterIsInstance<AgentEvent.ModeReported>().single())
+    }
+
+    fun `test a plan written as a file is offered when the turn ends and built in a new turn`() {
+        session.sendUserMessage("PLANFILE", emptyList())
+        awaitEvent<AgentEvent.TurnEnded>()
+
+        val planIndex = events.indexOfFirst { it is AgentEvent.PlanProposed }
+        val plan = events[planIndex] as AgentEvent.PlanProposed
+        assertTrue("offered before the turn's end", planIndex < events.indexOfFirst { it is AgentEvent.TurnEnded })
+        assertEquals("# Add farewell\n\nAdd farewell(name).", plan.plan)
+        assertNull("the plan file isn't a project change", events.filterIsInstance<AgentEvent.ToolFinished>().single().raw)
+
+        session.answerPermission(plan.requestId, true, plan.input)
+        awaitTurns(2)
+        assertTrue(events.any { it is AgentEvent.TurnStarted })
+        assertTrue(promptText(received("session/prompt").last()).contains("Add farewell(name)."))
+    }
+
+    fun `test stopping cancels the turn`() {
+        session.sendUserMessage("WAIT", emptyList())
+        awaitReceived("session/prompt", 1)
+        session.interrupt()
+        val end = awaitEvent<AgentEvent.TurnEnded>()
+
+        assertTrue(end.failed)
+        assertEquals("cancelled", end.subtype)
+        assertEquals(1, received("session/cancel").size)
+    }
+
+    fun `test after a restart the session is loaded again without replaying it into the chat`() {
+        session.sendUserMessage("hello", emptyList())
+        awaitTurns(1)
+        session.restart()
+        events.clear()
+
+        session.sendUserMessage("again", emptyList())
+        awaitTurns(1)
+
+        assertEquals("fake-1", received("session/load").single().getAsJsonObject("params").get("sessionId").asString)
+        assertEquals("echo: again", events.filterIsInstance<AgentEvent.TextDelta>().joinToString("") { it.text })
+        assertEquals(0, exits)
+    }
+
+    // ---- helpers ------------------------------------------------------------------------------------------------
+
+    private inline fun <reified T : AgentEvent> awaitEvent(): T {
+        waitFor("a ${T::class.simpleName}") { events.any { it is T } }
+        return synchronized(events) { events.first { it is T } as T }
+    }
+
+    private fun awaitTurns(count: Int) = waitFor("$count turn ends") { events.count { it is AgentEvent.TurnEnded } >= count }
+
+    private fun awaitReceived(method: String, count: Int) = waitFor("$count $method") { received(method).size >= count }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (!synchronized(events) { condition() }) {
+            if (System.currentTimeMillis() > deadline) fail("Timed out waiting for $what; events: $events")
+            Thread.sleep(20)
+        }
+    }
+
+    private fun receivedMessages(): List<JsonObject> = File(dir, "received.jsonl").takeIf { it.exists() }?.readLines().orEmpty()
+        .map { JsonParser.parseString(it).asJsonObject }
+
+    private fun received(method: String) = receivedMessages().filter { it.get("method")?.asString == method }
+
+    /** The client's answers to the agent's requests (the fake's ids start at 0). */
+    private fun answers() = receivedMessages().filter { !it.has("method") && it.has("result") }.map { it.getAsJsonObject("result") }
+
+    private fun promptText(message: JsonObject) = message.getAsJsonObject("params").getAsJsonArray("prompt")
+        .joinToString("") { it.asJsonObject.get("text")?.asString.orEmpty() }
+}

@@ -1,5 +1,9 @@
 package `in`.bleuphoenix.agentchat.agent
 
+import `in`.bleuphoenix.agentchat.agent.acp.AcpProfile
+import `in`.bleuphoenix.agentchat.agent.acp.AcpSession
+import `in`.bleuphoenix.agentchat.agent.acp.AntigravityProfile
+import `in`.bleuphoenix.agentchat.agent.acp.CursorProfile
 import `in`.bleuphoenix.agentchat.cli.ClaudeSession
 
 /** An agent the plugin can chat with: Claude Code now; ACP agents (Cursor, Antigravity, …) next. */
@@ -18,4 +22,18 @@ object ClaudeBackend : AgentBackend {
     override val displayName = "Claude Code"
 
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = ClaudeSession(workDir, listener)
+}
+
+/** An agent spoken to over ACP; [profile] says how it differs from the others. */
+class AcpBackend(val profile: AcpProfile) : AgentBackend {
+    override val id get() = profile.id
+    override val displayName get() = profile.displayName
+
+    override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = AcpSession(profile, workDir, listener)
+}
+
+object AgentBackends {
+    val ALL: List<AgentBackend> = listOf(ClaudeBackend, AcpBackend(CursorProfile), AcpBackend(AntigravityProfile))
+
+    fun byId(id: String?): AgentBackend = ALL.firstOrNull { it.id == id } ?: ClaudeBackend
 }
