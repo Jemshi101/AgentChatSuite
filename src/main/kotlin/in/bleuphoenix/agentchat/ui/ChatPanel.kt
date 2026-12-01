@@ -8,7 +8,6 @@ import com.google.gson.JsonObject
 import java.util.concurrent.TimeUnit
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.ide.BrowserUtil
-import com.google.gson.JsonParser
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.application.ModalityState
@@ -18,8 +17,10 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
 import com.intellij.util.concurrency.SequentialTaskExecutor
+import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.AgentSession
+import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.ClaudeLogin
-import `in`.bleuphoenix.agentchat.cli.ClaudeSession
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
 import `in`.bleuphoenix.agentchat.cli.ReadOnlyCommands
@@ -59,7 +60,7 @@ import javax.swing.JComponent
 import javax.swing.Timer
 
 /**
- * One chat tab: connects the [ClaudeSession], the [ChatState] and the Compose [ChatScreen]. [onTitle] names the tab;
+ * One chat tab: connects the [AgentSession], the [ChatState] and the Compose [ChatScreen]. [onTitle] names the tab;
  * [openInNewChat] continues a past chat in another tab when this one is already in use.
  */
 class ChatPanel(
@@ -144,12 +145,14 @@ class ChatPanel(
         },
     )
 
-    private val session: ClaudeSession = ClaudeSession(
+    private val session: AgentSession = ClaudeBackend.newSession(
         workDir = workDir,
-        listener = object : ClaudeSession.Listener {
-            override fun onLine(line: String) {
-                val event = runCatching { JsonParser.parseString(line).asJsonObject }.getOrNull() ?: return
-                onEdt { if (!approveReadOnly(event) && !declineInAskMode(event)) reducer.handle(event) }
+        listener = object : AgentSession.Listener {
+            override fun onEvents(events: List<AgentEvent>) = onEdt {
+                events.forEach { event ->
+                    val answered = event is AgentEvent.PermissionRequested && (approveReadOnly(event) || declineInAskMode(event))
+                    if (!answered) reducer.apply(event)
+                }
             }
 
             override fun onExit(exitCode: Int, stderr: String) = onEdt {
@@ -679,14 +682,13 @@ class ChatPanel(
     override fun openMcpSettings() = ShowSettingsUtil.getInstance().showSettingsDialog(project, McpServersConfigurable::class.java)
 
     override fun signInToMcp(name: String) = toCli {
-        session.request("mcp_authenticate", { addProperty("serverName", name) }) { response ->
+        val mcp = session.mcp ?: return@toCli
+        mcp.authenticate(name) { url, error ->
             onEdt {
-                val error = controlError(response)
                 if (error != null) {
                     reducer.addNotice("Couldn't sign in to $name: $error", isError = true)
                     return@onEdt
                 }
-                val url = response.getAsJsonObject("response")?.get("authUrl")?.takeIf { it.isJsonPrimitive }?.asString
                 if (url != null) {
                     openInBrowser(url)
                     reducer.addNotice("Finish signing in to $name in your browser; the chat connects to it afterwards.", isError = false)
@@ -697,9 +699,10 @@ class ChatPanel(
     }
 
     override fun reconnectMcp(name: String) = toCli {
-        session.request("mcp_reconnect", { addProperty("serverName", name) }) { response ->
+        val mcp = session.mcp ?: return@toCli
+        mcp.reconnect(name) { error ->
             onEdt {
-                controlError(response)?.let { reducer.addNotice("Couldn't reconnect $name: $it", isError = true) }
+                error?.let { reducer.addNotice("Couldn't reconnect $name: $it", isError = true) }
                 refreshMcp()
             }
         }
@@ -708,14 +711,10 @@ class ChatPanel(
     /** Opens MCP sign-in pages; tests replace it. */
     internal var openInBrowser: (String) -> Unit = { BrowserUtil.browse(it) }
 
-    /** The error in a control [response], or null when it succeeded. */
-    private fun controlError(response: JsonObject): String? =
-        if (response.get("subtype")?.asString == "error") response.get("error")?.takeIf { it.isJsonPrimitive }?.asString ?: "unknown error" else null
-
-    /** Updates the MCP indicator from `mcp_status`, then calls [then] with the servers. */
+    /** Updates the MCP indicator from the agent's server status, then calls [then] with the servers. */
     private fun refreshMcp(then: (List<McpStatus>) -> Unit = {}) = toCli {
-        session.request("mcp_status") { response ->
-            val servers = response.getAsJsonObject("response")?.getAsJsonArray("mcpServers")?.let(McpStatus::list) ?: return@request
+        val mcp = session.mcp ?: return@toCli
+        mcp.status { servers ->
             onEdt {
                 state.mcpServers = servers
                 then(servers)
@@ -888,12 +887,10 @@ class ChatPanel(
      * A shell command that only reads files inside the project runs without asking, as Read and Grep do (see
      * [ReadOnlyCommands]). Returns whether [event] was such a request.
      */
-    private fun approveReadOnly(event: JsonObject): Boolean {
-        if (!AgentChatSettings.options.autoApproveReads || event.get("type")?.asString != "control_request") return false
-        val request = event.getAsJsonObject("request") ?: return false
-        if (request.get("subtype")?.asString != "can_use_tool") return false
-        val tool = request.get("tool_name")?.asString ?: return false
-        val input = request.getAsJsonObject("input") ?: return false
+    private fun approveReadOnly(event: AgentEvent.PermissionRequested): Boolean {
+        if (!AgentChatSettings.options.autoApproveReads) return false
+        val tool = event.toolName
+        val input = event.input ?: return false
         fun field(name: String) = input.get(name)?.takeIf { it.isJsonPrimitive }?.asString
         val what = when (tool) {
             "Bash" -> field("command")?.takeIf { ReadOnlyCommands.isReadOnlyInside(it, File(workDir)) }
@@ -904,9 +901,8 @@ class ChatPanel(
             }
             else -> null
         } ?: return false
-        val requestId = event.get("request_id")?.asString ?: return false
         LOG.info("Read-only $tool inside the project, allowed: ${what.lineSequence().first().take(200)}")
-        toCli { session.answerPermission(requestId, true, input) }
+        toCli { session.answerPermission(event.requestId, true, input) }
         return true
     }
 
@@ -918,15 +914,10 @@ class ChatPanel(
      * Ask mode: Claude may read and search, but a request to edit a file or run a command that needs approval is
      * declined without asking. Returns whether [event] was such a request.
      */
-    private fun declineInAskMode(event: JsonObject): Boolean {
-        if (state.mode.id != ASK || event.get("type")?.asString != "control_request") return false
-        val request = event.getAsJsonObject("request") ?: return false
-        if (request.get("subtype")?.asString != "can_use_tool") return false
-        val tool = request.get("tool_name")?.asString ?: return false
-        if (tool !in ASK_MODE_DECLINED) return false
-        val requestId = event.get("request_id")?.asString ?: return false
-        LOG.info("Ask mode: declined $tool")
-        toCli { session.answerPermission(requestId, false, request.getAsJsonObject("input"), denyMessage = ASK_MODE_DENIAL) }
+    private fun declineInAskMode(event: AgentEvent.PermissionRequested): Boolean {
+        if (state.mode.id != ASK || event.toolName !in ASK_MODE_DECLINED) return false
+        LOG.info("Ask mode: declined ${event.toolName}")
+        toCli { session.answerPermission(event.requestId, false, event.input, denyMessage = ASK_MODE_DENIAL) }
         return true
     }
 

@@ -5,9 +5,11 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonPrimitive
 import com.google.gson.JsonNull
 import com.google.gson.JsonParser
-import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
+import `in`.bleuphoenix.agentchat.agent.AgentSession
+import `in`.bleuphoenix.agentchat.agent.McpControl
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
+import `in`.bleuphoenix.agentchat.ui.McpStatus
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -15,24 +17,21 @@ import kotlin.concurrent.thread
 
 /**
  * One chat backed by a long-running `claude` process. The process starts on the first message and is
- * restarted with `--resume` if it exits, so the conversation continues.
+ * restarted with `--resume` if it exits, so the conversation continues. Its stream-json goes through a
+ * [ClaudeEventTranslator] to the listener.
  */
-class ClaudeSession(private val workDir: String, private val listener: Listener) : Disposable {
-
-    interface Listener {
-        /** A raw stream-json line from the CLI. Called on the reader thread. */
-        fun onLine(line: String)
-
-        /** The CLI process exited. Called on the reader thread. */
-        fun onExit(exitCode: Int, stderr: String)
-    }
+class ClaudeSession(private val workDir: String, private val listener: AgentSession.Listener) : AgentSession {
 
     @Volatile
     private var process: Process? = null
 
     @Volatile
-    var sessionId: String? = null
+    override var sessionId: String? = null
         private set
+
+    // One per chat, so streamed replies are recognised across a restart; locked because a retired process's reader
+    // can still be finishing while the next one starts.
+    private val translator = ClaudeEventTranslator()
 
     // The process being replaced by [forkAt]: its exit is expected and not reported.
     @Volatile
@@ -47,14 +46,14 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
      * came after it, e.g. to edit an earlier message. Takes effect with the next message, in a new CLI process.
      */
     @Synchronized
-    fun forkAt(uuid: String?) {
+    override fun forkAt(uuid: String?) {
         restart()
         if (uuid == null) sessionId = null else forkAtMessage = uuid
     }
 
     /** Starts the CLI again with the next message, continuing the same session (e.g. after signing in). */
     @Synchronized
-    fun restart() {
+    override fun restart() {
         process?.let { current ->
             retired = current
             runCatching { current.outputStream.close() }
@@ -64,7 +63,7 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
     }
 
     /** Continues the CLI session [id] (a past chat) when the process starts. */
-    fun resume(id: String) {
+    override fun resume(id: String) {
         check(process?.isAlive != true) { "The chat has already started" }
         sessionId = id
     }
@@ -84,7 +83,7 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
     private var disposed = false
 
     /** Sends a message; [images] (media type to base64 data) go first as image blocks, as the API recommends. */
-    fun sendUserMessage(text: String, images: List<Pair<String, String>> = emptyList()) {
+    override fun sendUserMessage(text: String, images: List<Pair<String, String>>) {
         write(JsonObject().apply {
             addProperty("type", "user")
             add("message", JsonObject().apply {
@@ -117,12 +116,12 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
      * [updatedPermissions] are permission updates to apply with an allow ("Allow always", or switching mode when a
      * plan is approved). [denyMessage] is what Claude is told on a deny.
      */
-    fun answerPermission(
+    override fun answerPermission(
         requestId: String,
         allow: Boolean,
         input: JsonObject?,
-        updatedPermissions: JsonArray? = null,
-        denyMessage: String = "The user denied this action.",
+        updatedPermissions: JsonArray?,
+        denyMessage: String,
     ) {
         val decision = JsonObject().apply {
             if (allow) {
@@ -148,7 +147,7 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
      * Changes the permission mode (CLI `--permission-mode` values). A running session switches immediately;
      * otherwise the mode applies when the process starts.
      */
-    fun setPermissionMode(mode: String) {
+    override fun setPermissionMode(mode: String) {
         permissionMode = mode
         if (process?.isAlive != true) return
         write(JsonObject().apply {
@@ -165,7 +164,7 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
      * Switches the model ([value] as `--model` takes it; [CliCatalog.DEFAULT] for the CLI default). A running session
      * switches from the next reply; otherwise it applies when the process starts.
      */
-    fun setModel(value: String) {
+    override fun setModel(value: String) {
         model = value.takeUnless { it == CliCatalog.DEFAULT }
         LOG.info("Model set to $value" + if (process?.isAlive == true) "" else " (applies when the chat starts)")
         if (process?.isAlive != true) return
@@ -183,7 +182,7 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
      * Sets the effort level (null for the CLI default). A running session applies it from the next reply through
      * `apply_flag_settings`, which also takes "max"; otherwise it applies when the process starts.
      */
-    fun setEffort(level: String?) {
+    override fun setEffort(level: String?) {
         effort = level
         LOG.info("Effort set to ${level ?: "default"}" + if (process?.isAlive == true) "" else " (applies when the chat starts)")
         if (process?.isAlive != true) return
@@ -227,8 +226,31 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
         awaiting.remove(id)?.let { callback -> runCatching { callback(response) }.onFailure { LOG.warn("Control response handler failed", it) } }
     }
 
+    /** MCP control through the CLI's `mcp_*` control requests (see docs/PROTOCOL.md). */
+    override val mcp: McpControl = object : McpControl {
+        override fun authenticate(name: String, onResult: (authUrl: String?, error: String?) -> Unit) =
+            request("mcp_authenticate", { addProperty("serverName", name) }) { response ->
+                val error = controlError(response)
+                onResult(if (error == null) response.obj("response")?.str("authUrl") else null, error)
+            }
+
+        override fun reconnect(name: String, onResult: (error: String?) -> Unit) =
+            request("mcp_reconnect", { addProperty("serverName", name) }) { onResult(controlError(it)) }
+
+        override fun status(onResult: (List<McpStatus>) -> Unit) = request("mcp_status") { response ->
+            response.obj("response")?.getAsJsonArray("mcpServers")?.let(McpStatus::list)?.let(onResult)
+        }
+    }
+
+    /** The error in a control [response], or null when it succeeded. */
+    private fun controlError(response: JsonObject): String? =
+        if (response.str("subtype") == "error") response.str("error") ?: "unknown error" else null
+
+    private fun JsonObject.str(key: String): String? = get(key)?.takeIf { it.isJsonPrimitive }?.asString
+    private fun JsonObject.obj(key: String): JsonObject? = get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+
     /** Stops the current turn; the session stays open. Does nothing when no process is running. */
-    fun interrupt() {
+    override fun interrupt() {
         if (process?.isAlive != true) return
         write(JsonObject().apply {
             addProperty("type", "control_request")
@@ -238,7 +260,7 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
     }
 
     /** Stops a background task (a shell command or agent run in the background); see docs/PROTOCOL.md. */
-    fun stopTask(taskId: String) {
+    override fun stopTask(taskId: String) {
         if (process?.isAlive != true) return
         write(JsonObject().apply {
             addProperty("type", "control_request")
@@ -298,7 +320,9 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
             started.inputStream.bufferedReader(StandardCharsets.UTF_8).forEachLine { line ->
                 captureSessionId(line, learnTools = tools == null)
                 answerRequest(line)
-                listener.onLine(line)
+                val event = runCatching { JsonParser.parseString(line).asJsonObject }.getOrNull() ?: return@forEachLine
+                val events = synchronized(translator) { translator.translate(event) }
+                if (events.isNotEmpty()) listener.onEvents(events)
             }
             val exitCode = started.waitFor()
             // Requests to this process won't be answered now.
