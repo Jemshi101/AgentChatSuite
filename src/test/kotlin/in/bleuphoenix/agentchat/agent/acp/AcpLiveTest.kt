@@ -1,6 +1,9 @@
 package `in`.bleuphoenix.agentchat.agent.acp
 
+import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.util.Disposer
+import `in`.bleuphoenix.agentchat.agent.AcpBackend
+import `in`.bleuphoenix.agentchat.edit.InlineEditRunner
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSession
@@ -18,6 +21,26 @@ class AcpLiveTest : BasePlatformTestCase() {
 
     private val agents = System.getProperty("agentchat.liveAcp").orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
     private val events = mutableListOf<AgentEvent>()
+
+    fun `test one-shot requests get a text reply from each agent`() {
+        listOf("cursor" to CursorProfile, "antigravity" to AntigravityProfile).filter { it.first in agents }.forEach { (id, profile) ->
+            val dir = Files.createTempDirectory("acp-oneshot-$id").toFile()
+            try {
+                val reply = InlineEditRunner.run(
+                    dir.path,
+                    "Fix the spelling in this Kotlin line and reply with only the corrected line: println(\"Helo\")",
+                    model = null,
+                    indicator = EmptyProgressIndicator(),
+                    agent = AcpBackend(profile),
+                )
+                println("[$id] one-shot: $reply")
+                assertTrue(reply, reply.contains("println(\"Hello\")"))
+                assertEquals("nothing written", 0, dir.listFiles()!!.size)
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
 
     fun `test Cursor answers, and its edit can be reviewed`() = live("cursor", CursorProfile)
 

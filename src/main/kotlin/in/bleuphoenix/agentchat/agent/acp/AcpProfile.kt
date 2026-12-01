@@ -3,6 +3,9 @@ package `in`.bleuphoenix.agentchat.agent.acp
 import com.google.gson.JsonObject
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSignIn
+import `in`.bleuphoenix.agentchat.agent.AntigravityOneShot
+import `in`.bleuphoenix.agentchat.agent.CursorOneShot
+import `in`.bleuphoenix.agentchat.agent.OneShot
 import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 import `in`.bleuphoenix.agentchat.cli.CliLogin
 import `in`.bleuphoenix.agentchat.cli.CommandFolders
@@ -41,6 +44,9 @@ abstract class AcpProfile(val id: String, val displayName: String) {
 
     /** Where it reads its rules, for the Rules & Memory page. */
     abstract val ruleLayout: RuleLayout
+
+    /** Text-only requests in its CLI's print mode. */
+    abstract val oneShot: OneShot
 
     /** The agent's mode id for the chat's [mode]. */
     abstract fun modeFor(mode: PermissionMode): String
@@ -102,6 +108,7 @@ object CursorProfile : AcpProfile("cursor", "Cursor") {
 
     override val commandFolders = CommandFolders.CURSOR
     override val ruleLayout = RuleLayout.CURSOR
+    override val oneShot = CursorOneShot(::executable)
 
     /** The account in `agent status`'s "✓ Logged in as …". */
     fun accountIn(status: String): String? = Regex("""Logged in as (\S+)""").find(status)?.groupValues?.get(1)
@@ -157,6 +164,7 @@ object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
     )
 
     override val ruleLayout = RuleLayout.ANTIGRAVITY
+    override val oneShot = AntigravityOneShot(::executable)
 
     /** The account in the sign-in's last line, "Logged in as ….". */
     fun accountIn(output: String): String? =

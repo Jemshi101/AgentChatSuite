@@ -39,6 +39,9 @@ interface AgentBackend {
 
     /** Where it reads its rules, for the Rules & Memory page; null for Claude Code's own (CLAUDE.md and memory). */
     val ruleLayout: RuleLayout?
+
+    /** Text-only requests in its print mode: inline edits, Apply, commit messages. */
+    val oneShot: OneShot
 }
 
 object ClaudeBackend : AgentBackend {
@@ -62,6 +65,8 @@ object ClaudeBackend : AgentBackend {
     override val commandFolders: CommandFolders? = CommandFolders.CLAUDE
 
     override val ruleLayout: RuleLayout? = null
+
+    override val oneShot: OneShot = ClaudeOneShot
 }
 
 /** An agent spoken to over ACP; [profile] says how it differs from the others. */
@@ -80,6 +85,8 @@ class AcpBackend(val profile: AcpProfile) : AgentBackend {
     override val commandFolders get() = profile.commandFolders
 
     override val ruleLayout get() = profile.ruleLayout
+
+    override val oneShot get() = profile.oneShot
 }
 
 object AgentBackends {
