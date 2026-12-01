@@ -10,8 +10,11 @@ class McpServersConfigurableTest : BasePlatformTestCase() {
 
     fun `test the page lists the project's servers`() {
         val saved = AgentChatSettings.options.cliPath
+        val savedAgent = AgentChatSettings.options.agent
         // No claude, so the page doesn't run `claude mcp list` against the real config.
         AgentChatSettings.options.cliPath = "/nonexistent/claude"
+        // The page opens on the agent for new chats.
+        AgentChatSettings.options.agent = "claude"
         File(project.basePath!!).mkdirs()
         File(project.basePath, ".mcp.json").writeText("""{"mcpServers": {"team-docs": {"type": "http", "url": "https://docs.example.com/mcp"}}}""")
         val configurable = McpServersConfigurable(project)
@@ -25,6 +28,7 @@ class McpServersConfigurableTest : BasePlatformTestCase() {
             configurable.disposeUIResources()
             File(project.basePath, ".mcp.json").delete()
             AgentChatSettings.options.cliPath = saved
+            AgentChatSettings.options.agent = savedAgent
         }
     }
 }

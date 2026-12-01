@@ -17,7 +17,13 @@ import com.intellij.ui.dsl.builder.panel
 import com.intellij.ui.table.TableView
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.ListTableModel
+import com.intellij.openapi.ui.ComboBox
+import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
+import `in`.bleuphoenix.agentchat.agent.AgentBackend
+import `in`.bleuphoenix.agentchat.agent.AgentBackends
+import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
+import `in`.bleuphoenix.agentchat.cli.CommandFolders
 import `in`.bleuphoenix.agentchat.cli.CustomCommand
 import `in`.bleuphoenix.agentchat.cli.CustomCommands
 import java.awt.event.MouseAdapter
@@ -26,14 +32,22 @@ import java.io.File
 import javax.swing.JComponent
 
 /**
- * Settings → Tools → Claude Chat Suite → Commands: the custom slash commands Claude Code finds for this project and for
- * all projects, to add, change or remove. Saved as soon as a dialog closes, so there's nothing to apply.
+ * Settings → Tools → Agent Chat Suite → Commands: the custom slash commands an agent finds for this project and for
+ * all projects, to add, change or remove. The agent selector switches between agents' folders ([CommandFolders]);
+ * [claudeUserDir] is Claude Code's (tests use their own). Saved as soon as a dialog closes, so there's nothing to apply.
  */
-class CommandsConfigurable internal constructor(private val project: Project, private val userDir: File) : Configurable {
+class CommandsConfigurable internal constructor(private val project: Project, private val claudeUserDir: File) : Configurable {
 
     constructor(project: Project) : this(project, CustomCommands.userDir())
 
     private val workDir: String? = project.basePath
+
+    /** The agent whose commands are shown: the one new chats use, at first. */
+    private var agent: AgentBackend = AgentBackends.byId(AgentChatSettings.options.agent)
+    private val folders: CommandFolders? get() = agent.commandFolders
+    private val userDir: File get() = if (agent === ClaudeBackend) claudeUserDir else folders?.userDir?.invoke() ?: claudeUserDir
+    private val projectSubdir: String get() = folders?.projectSubdir ?: CustomCommands.CLAUDE_PROJECT_DIR
+    private val note = JBLabel()
 
     private val model = ListTableModel<CustomCommand>(
         column("Command") { "/" + it.name },
@@ -66,18 +80,33 @@ class CommandsConfigurable internal constructor(private val project: Project, pr
                 }
             })
             .createPanel()
-        reload()
+        val agents = ComboBox(AgentBackends.ALL.toTypedArray()).apply {
+            renderer = textListCellRenderer { it?.displayName }
+            selectedItem = agent
+            addActionListener { (selectedItem as? AgentBackend)?.let(::showAgent) }
+        }
+        showAgent(agent)
         return panel {
+            row("Agent:") { cell(agents) }
             row { cell(decorated).align(Align.FILL) }.resizableRow()
             row { cell(message) }
-            row {
-                comment(
-                    "Type / in the chat to run one; what you type after it is passed on. This project's commands are " +
-                        "in <code>.claude/commands</code>, yours for all projects in <code>${userDir.path.replace(System.getProperty("user.home"), "~")}</code>. " +
-                        "New chats see changes.",
-                )
-            }
+            row { cell(note).align(Align.FILL) }
         }
+    }
+
+    private fun showAgent(backend: AgentBackend) {
+        agent = backend
+        message.text = ""
+        table.isEnabled = folders != null
+        note.foreground = JBColor.GRAY
+        note.text = "<html>" + if (folders == null) {
+            "${backend.displayName} keeps no command files to edit here: its / commands are its own and its skills."
+        } else {
+            "Type / in the chat to run one; what you type after it is passed on. This project's commands are in " +
+                "<code>$projectSubdir</code>, yours for all projects in <code>${userDir.path.replace(System.getProperty("user.home"), "~")}</code>. " +
+                "New chats see changes."
+        } + "</html>"
+        reload()
     }
 
     override fun isModified() = false
@@ -86,13 +115,14 @@ class CommandsConfigurable internal constructor(private val project: Project, pr
 
     private fun reload() {
         val selected = table.selectedObject?.let { it.name to it.scope }
-        model.items = CustomCommands.read(workDir, userDir)
+        model.items = if (folders == null) emptyList() else CustomCommands.read(workDir, userDir, projectSubdir)
         model.items.indexOfFirst { (it.name to it.scope) == selected }.takeIf { it >= 0 }?.let { table.selectionModel.setSelectionInterval(it, it) }
     }
 
     private fun taken() = model.items.map { it.name to it.scope }.toSet()
 
     private fun add() {
+        if (folders == null) return
         val dialog = CommandDialog(project, null, taken(), hasProject = workDir != null)
         if (dialog.showAndGet()) dialog.result?.let { save(it, null) }
     }
@@ -103,7 +133,7 @@ class CommandsConfigurable internal constructor(private val project: Project, pr
     }
 
     private fun save(command: CustomCommand, replacing: CustomCommand?) = change("Saved /${command.name}.") {
-        CustomCommands.save(command, replacing, workDir, userDir)
+        CustomCommands.save(command, replacing, workDir, userDir, projectSubdir)
     }
 
     private fun remove(command: CustomCommand) {
@@ -113,7 +143,7 @@ class CommandsConfigurable internal constructor(private val project: Project, pr
             "Delete Command",
             null,
         )
-        if (answer == Messages.YES) change("Deleted /${command.name}.") { CustomCommands.delete(command, workDir, userDir) }
+        if (answer == Messages.YES) change("Deleted /${command.name}.") { CustomCommands.delete(command, workDir, userDir, projectSubdir) }
     }
 
     private fun change(done: String, work: () -> Unit) {

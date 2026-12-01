@@ -27,10 +27,24 @@ data class CustomCommand(
 }
 
 /**
- * Reads and writes Claude Code's custom commands: `.md` files in `<project>/.claude/commands` and in
- * `~/.claude/commands` (or `$CLAUDE_CONFIG_DIR/commands`). A file in a subfolder is named `folder:name`.
+ * Where an agent keeps its custom commands, as `.md` files: [projectSubdir] in the project, [userDir] for all
+ * projects. Cursor's are in the same format as Claude Code's.
+ */
+class CommandFolders(val projectSubdir: String, val userDir: () -> File) {
+    companion object {
+        val CLAUDE = CommandFolders(CustomCommands.CLAUDE_PROJECT_DIR, CustomCommands::userDir)
+        val CURSOR = CommandFolders(".cursor/commands") { File(System.getProperty("user.home"), ".cursor/commands") }
+    }
+}
+
+/**
+ * Reads and writes custom commands: `.md` files in `<project>/.claude/commands` and in `~/.claude/commands` (or
+ * `$CLAUDE_CONFIG_DIR/commands`) for Claude Code, or another agent's folders ([CommandFolders]). A file in a
+ * subfolder is named `folder:name`.
  */
 object CustomCommands {
+
+    const val CLAUDE_PROJECT_DIR = ".claude/commands"
 
     private val NAME = Regex("[A-Za-z0-9][A-Za-z0-9_.-]*(:[A-Za-z0-9][A-Za-z0-9_.-]*)*")
 
@@ -38,16 +52,16 @@ object CustomCommands {
         System.getenv("CLAUDE_CONFIG_DIR")?.takeIf { it.isNotBlank() }?.let { File(it, "commands") }
             ?: File(System.getProperty("user.home"), ".claude/commands")
 
-    fun projectDir(workDir: String): File = File(workDir, ".claude/commands")
+    fun projectDir(workDir: String, projectSubdir: String = CLAUDE_PROJECT_DIR): File = File(workDir, projectSubdir)
 
-    fun dir(scope: CommandScope, workDir: String?, userDir: File): File? = when (scope) {
-        CommandScope.PROJECT -> workDir?.let(::projectDir)
+    fun dir(scope: CommandScope, workDir: String?, userDir: File, projectSubdir: String = CLAUDE_PROJECT_DIR): File? = when (scope) {
+        CommandScope.PROJECT -> workDir?.let { projectDir(it, projectSubdir) }
         CommandScope.USER -> userDir
     }
 
     /** The project's commands, then the user's, each sorted by name. Never throws. */
-    fun read(workDir: String?, userDir: File = userDir()): List<CustomCommand> =
-        CommandScope.entries.flatMap { scope -> dir(scope, workDir, userDir)?.let { readDir(it, scope) }.orEmpty() }
+    fun read(workDir: String?, userDir: File = userDir(), projectSubdir: String = CLAUDE_PROJECT_DIR): List<CustomCommand> =
+        CommandScope.entries.flatMap { scope -> dir(scope, workDir, userDir, projectSubdir)?.let { readDir(it, scope) }.orEmpty() }
 
     private fun readDir(dir: File, scope: CommandScope): List<CustomCommand> = runCatching {
         dir.walkTopDown().filter { it.isFile && it.extension == "md" }.mapNotNull { file ->
@@ -97,18 +111,24 @@ object CustomCommands {
      * Writes [command] to its scope's folder; when it replaces [replacing] under another name or scope, the old file is
      * deleted. Returns the file written.
      */
-    fun save(command: CustomCommand, replacing: CustomCommand?, workDir: String?, userDir: File = userDir()): File {
+    fun save(
+        command: CustomCommand,
+        replacing: CustomCommand?,
+        workDir: String?,
+        userDir: File = userDir(),
+        projectSubdir: String = CLAUDE_PROJECT_DIR,
+    ): File {
         require(validName(command.name)) { "Not a valid command name: ${command.name}" }
-        val dir = dir(command.scope, workDir, userDir) ?: error("This project has no folder for its commands.")
+        val dir = dir(command.scope, workDir, userDir, projectSubdir) ?: error("This project has no folder for its commands.")
         val file = fileFor(dir, command.name)
         file.parentFile.mkdirs()
         file.writeText(render(command))
-        replacing?.file?.takeIf { it.canonicalFile != file.canonicalFile }?.let { delete(it, dir(replacing.scope, workDir, userDir)) }
+        replacing?.file?.takeIf { it.canonicalFile != file.canonicalFile }?.let { delete(it, dir(replacing.scope, workDir, userDir, projectSubdir)) }
         return file
     }
 
-    fun delete(command: CustomCommand, workDir: String?, userDir: File = userDir()) {
-        command.file?.let { delete(it, dir(command.scope, workDir, userDir)) }
+    fun delete(command: CustomCommand, workDir: String?, userDir: File = userDir(), projectSubdir: String = CLAUDE_PROJECT_DIR) {
+        command.file?.let { delete(it, dir(command.scope, workDir, userDir, projectSubdir)) }
     }
 
     /** Deletes [file], and the subfolders it leaves empty up to [root]. */

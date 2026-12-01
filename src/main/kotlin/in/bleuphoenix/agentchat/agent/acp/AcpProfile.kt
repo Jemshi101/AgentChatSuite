@@ -5,6 +5,10 @@ import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSignIn
 import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 import `in`.bleuphoenix.agentchat.cli.CliLogin
+import `in`.bleuphoenix.agentchat.cli.CommandFolders
+import `in`.bleuphoenix.agentchat.cli.JsonMcpStore
+import `in`.bleuphoenix.agentchat.cli.McpStore
+import `in`.bleuphoenix.agentchat.cli.RuleLayout
 import `in`.bleuphoenix.agentchat.ui.DebugMode
 import `in`.bleuphoenix.agentchat.ui.PermissionMode
 import `in`.bleuphoenix.agentchat.ui.SignInText
@@ -28,6 +32,15 @@ abstract class AcpProfile(val id: String, val displayName: String) {
 
     /** Signing in from the chat's sign-in card. */
     abstract val signIn: AgentSignIn
+
+    /** Its MCP servers, for the MCP Servers page. */
+    abstract val mcpStore: McpStore
+
+    /** Where its custom commands are kept as files; null when it has none (Antigravity's are skills). */
+    open val commandFolders: CommandFolders? = null
+
+    /** Where it reads its rules, for the Rules & Memory page. */
+    abstract val ruleLayout: RuleLayout
 
     /** The agent's mode id for the chat's [mode]. */
     abstract fun modeFor(mode: PermissionMode): String
@@ -80,6 +93,16 @@ object CursorProfile : AcpProfile("cursor", "Cursor") {
             executable()?.let { runCatching { accountIn(CliLogin.output(listOf(it, "status"), workDir)) }.getOrNull() }
     }
 
+    override val mcpStore = JsonMcpStore(
+        "Cursor",
+        userFile = { File(System.getProperty("user.home"), ".cursor/mcp.json") },
+        projectFile = { File(it, ".cursor/mcp.json") },
+        projectLabel = ".cursor/mcp.json",
+    )
+
+    override val commandFolders = CommandFolders.CURSOR
+    override val ruleLayout = RuleLayout.CURSOR
+
     /** The account in `agent status`'s "✓ Logged in as …". */
     fun accountIn(status: String): String? = Regex("""Logged in as (\S+)""").find(status)?.groupValues?.get(1)
 
@@ -126,6 +149,14 @@ object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
         override fun command(alternative: Boolean) = executable()?.let { listOf(it, "acp", "--login") }
         override fun account(workDir: String, output: String) = accountIn(output)
     }
+
+    /** The CLI's global servers (its built-in guide: agy-customizations/docs/mcp_servers.md); not the editor's. */
+    override val mcpStore = JsonMcpStore(
+        "Antigravity",
+        userFile = { File(System.getProperty("user.home"), ".gemini/config/mcp_config.json") },
+    )
+
+    override val ruleLayout = RuleLayout.ANTIGRAVITY
 
     /** The account in the sign-in's last line, "Logged in as ….". */
     fun accountIn(output: String): String? =

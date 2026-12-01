@@ -7,7 +7,11 @@ import `in`.bleuphoenix.agentchat.agent.acp.AntigravityProfile
 import `in`.bleuphoenix.agentchat.agent.acp.CursorProfile
 import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 import `in`.bleuphoenix.agentchat.cli.ClaudeSession
+import `in`.bleuphoenix.agentchat.cli.ClaudeMcpStore
 import `in`.bleuphoenix.agentchat.cli.CliLogin
+import `in`.bleuphoenix.agentchat.cli.CommandFolders
+import `in`.bleuphoenix.agentchat.cli.McpStore
+import `in`.bleuphoenix.agentchat.cli.RuleLayout
 import `in`.bleuphoenix.agentchat.ui.SignInText
 import `in`.bleuphoenix.agentchat.history.ChatHistory
 import `in`.bleuphoenix.agentchat.history.SessionInfo
@@ -26,6 +30,15 @@ interface AgentBackend {
     fun history(projectPath: String): List<SessionInfo>
 
     val signIn: AgentSignIn
+
+    /** Its MCP servers, for the MCP Servers page. */
+    val mcpStore: McpStore
+
+    /** Where its custom commands are kept as files, for the Commands page; null when it has none to edit. */
+    val commandFolders: CommandFolders?
+
+    /** Where it reads its rules, for the Rules & Memory page; null for Claude Code's own (CLAUDE.md and memory). */
+    val ruleLayout: RuleLayout?
 }
 
 object ClaudeBackend : AgentBackend {
@@ -43,6 +56,12 @@ object ClaudeBackend : AgentBackend {
 
         override fun account(workDir: String, output: String) = CliLogin.claudeAccount(workDir)
     }
+
+    override val mcpStore: McpStore = ClaudeMcpStore
+
+    override val commandFolders: CommandFolders? = CommandFolders.CLAUDE
+
+    override val ruleLayout: RuleLayout? = null
 }
 
 /** An agent spoken to over ACP; [profile] says how it differs from the others. */
@@ -55,6 +74,12 @@ class AcpBackend(val profile: AcpProfile) : AgentBackend {
     override fun history(projectPath: String) = AcpHistory(profile).list(projectPath)
 
     override val signIn get() = profile.signIn
+
+    override val mcpStore get() = profile.mcpStore
+
+    override val commandFolders get() = profile.commandFolders
+
+    override val ruleLayout get() = profile.ruleLayout
 }
 
 object AgentBackends {

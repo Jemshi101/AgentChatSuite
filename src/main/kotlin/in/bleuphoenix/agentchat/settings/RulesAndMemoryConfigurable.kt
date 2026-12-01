@@ -22,9 +22,12 @@ import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import com.intellij.ui.table.TableView
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.ListTableModel
+import `in`.bleuphoenix.agentchat.agent.AgentBackend
+import `in`.bleuphoenix.agentchat.agent.AgentBackends
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
 import `in`.bleuphoenix.agentchat.cli.RuleFile
 import `in`.bleuphoenix.agentchat.cli.RuleKind
+import `in`.bleuphoenix.agentchat.cli.RuleLayout
 import `in`.bleuphoenix.agentchat.cli.RulesAndMemory
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
@@ -32,8 +35,9 @@ import java.io.File
 import javax.swing.JComponent
 
 /**
- * Settings → Tools → Claude Chat Suite → Rules & Memory: what Claude reads at the start of every chat in this project
- * (CLAUDE.md files, `.claude/rules`, Instruction files) and what it remembered (auto memory), to read, change or add to.
+ * Settings → Tools → Agent Chat Suite → Rules & Memory: what an agent reads at the start of every chat in this
+ * project, to read, change or add to. For Claude Code: CLAUDE.md files, `.claude/rules`, Instruction files and what
+ * it remembered (auto memory); for the others, their own rule files ([RuleLayout]).
  */
 class RulesAndMemoryConfigurable internal constructor(private val project: Project, private val configDir: File) : Configurable {
 
@@ -41,6 +45,11 @@ class RulesAndMemoryConfigurable internal constructor(private val project: Proje
 
     private val workDir: String? = project.basePath
     private val home = System.getProperty("user.home")
+
+    /** The agent whose rules are shown: the one new chats use, at first. Null layout: Claude Code's own. */
+    private var agent: AgentBackend = AgentBackends.byId(AgentChatSettings.options.agent)
+    private val layout: RuleLayout? get() = agent.ruleLayout
+    private val note = JBLabel()
 
     private val model = ListTableModel<RuleFile>(
         column("Kind") { it.kind.label },
@@ -79,25 +88,33 @@ class RulesAndMemoryConfigurable internal constructor(private val project: Proje
             .addExtraAction(object : DumbAwareAction("Open Memory Folder", "Show the project's memory folder in the file manager", AllIcons.Actions.MenuOpen) {
                 override fun getActionUpdateThread() = ActionUpdateThread.EDT
                 override fun update(e: AnActionEvent) {
-                    e.presentation.isEnabled = workDir?.let { RulesAndMemory.memoryDir(it, configDir).isDirectory } == true
+                    e.presentation.isEnabled = layout == null && workDir?.let { RulesAndMemory.memoryDir(it, configDir).isDirectory } == true
                 }
                 override fun actionPerformed(e: AnActionEvent) {
                     workDir?.let { RevealFileAction.openDirectory(RulesAndMemory.memoryDir(it, configDir)) }
                 }
             })
             .createPanel()
-        reload()
+        val agents = ComboBox(AgentBackends.ALL.toTypedArray()).apply {
+            renderer = textListCellRenderer { it?.displayName }
+            selectedItem = agent
+            addActionListener { (selectedItem as? AgentBackend)?.let(::showAgent) }
+        }
+        showAgent(agent)
         return panel {
+            row("Agent:") { cell(agents) }
             row { cell(decorated).align(Align.FILL) }.resizableRow()
             row { cell(message) }
-            row {
-                comment(
-                    "Rules are CLAUDE.md files: yours for all projects, the project's (commit it to share with the team), " +
-                        "and those in parent folders. CLAUDE.local.md is only for you. Memory is what Claude saved while " +
-                        "working here, one file per fact, listed in MEMORY.md. Chats started after a change use it.",
-                )
-            }
+            row { cell(note).align(Align.FILL) }
         }
+    }
+
+    private fun showAgent(backend: AgentBackend) {
+        agent = backend
+        message.text = ""
+        note.foreground = JBColor.GRAY
+        note.text = "<html>" + (layout?.note ?: CLAUDE_NOTE) + "</html>"
+        reload()
     }
 
     override fun isModified() = false
@@ -106,8 +123,13 @@ class RulesAndMemoryConfigurable internal constructor(private val project: Proje
 
     internal fun reload() {
         val selected = table.selectedObject?.file
-        val instructions = workDir?.let { InstructionFiles.resolve(it, InstructionFiles.names(AgentChatSettings.options.instructionFiles)) }.orEmpty()
-        model.items = workDir?.let { RulesAndMemory.list(it, instructions, configDir) }.orEmpty()
+        val rules = layout
+        model.items = if (rules != null) {
+            workDir?.let(rules::list).orEmpty()
+        } else {
+            val instructions = workDir?.let { InstructionFiles.resolve(it, InstructionFiles.names(AgentChatSettings.options.instructionFiles)) }.orEmpty()
+            workDir?.let { RulesAndMemory.list(it, instructions, configDir) }.orEmpty()
+        }
         model.items.indexOfFirst { it.file == selected }.takeIf { it >= 0 }?.let { table.selectionModel.setSelectionInterval(it, it) }
     }
 
@@ -123,12 +145,14 @@ class RulesAndMemoryConfigurable internal constructor(private val project: Proje
 
     private fun addRule() {
         val dir = workDir ?: return
-        val targets = listOf(
+        val other = layout?.targets(dir)
+        val targets = other?.map { it.second } ?: listOf(
             File(dir, "CLAUDE.md").takeUnless { File(dir, ".claude/CLAUDE.md").isFile } ?: File(dir, ".claude/CLAUDE.md"),
             File(dir, "CLAUDE.local.md"),
             File(configDir, "CLAUDE.md"),
         )
-        val labels = listOf("This project (CLAUDE.md, shared)", "This project, only you (CLAUDE.local.md)", "All your projects (~/.claude/CLAUDE.md)")
+        val labels = other?.map { it.first }
+            ?: listOf("This project (CLAUDE.md, shared)", "This project, only you (CLAUDE.local.md)", "All your projects (~/.claude/CLAUDE.md)")
         val dialog = AddRuleDialog(project, labels)
         if (!dialog.showAndGet()) return
         val target = targets[dialog.target]
@@ -196,6 +220,11 @@ class RulesAndMemoryConfigurable internal constructor(private val project: Proje
     }
 
     private companion object {
+        const val CLAUDE_NOTE =
+            "Rules are CLAUDE.md files: yours for all projects, the project's (commit it to share with the team), and " +
+                "those in parent folders. CLAUDE.local.md is only for you. Memory is what Claude saved while working " +
+                "here, one file per fact, listed in MEMORY.md. Chats started after a change use it."
+
         fun column(name: String, value: (RuleFile) -> String) = object : ColumnInfo<RuleFile, String>(name) {
             override fun valueOf(item: RuleFile) = value(item)
         }

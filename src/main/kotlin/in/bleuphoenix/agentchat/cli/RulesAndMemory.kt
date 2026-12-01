@@ -23,6 +23,74 @@ enum class RuleKind(val label: String) {
 data class RuleFile(val kind: RuleKind, val file: File, val about: String, val exists: Boolean = true, val loaded: Boolean = true)
 
 /**
+ * Where an agent other than Claude Code reads its rules: [userFile] for all projects; [names] in the project and,
+ * with [walkUp], in each folder above it up to the repository root; and the files in the project's [folder].
+ */
+class RuleLayout(
+    private val userFile: File?,
+    private val names: List<String>,
+    private val folder: String?,
+    private val walkUp: Boolean,
+    /** What the page says about these files. */
+    val note: String,
+) {
+    fun list(workDir: String): List<RuleFile> {
+        val start = File(workDir).absoluteFile
+        val result = mutableListOf<RuleFile>()
+        fun add(kind: RuleKind, file: File, always: Boolean = false) {
+            if (file.isFile) result += RuleFile(kind, file, RulesAndMemory.about(file))
+            else if (always) result += RuleFile(kind, file, "Not created yet", exists = false)
+        }
+        userFile?.let { add(RuleKind.USER, it, always = true) }
+        val projectFile = projectFile(start)
+        names.forEach { name -> File(start, name).let { add(RuleKind.PROJECT, it, always = it == projectFile) } }
+        folder?.let { File(start, it) }?.takeIf { it.isDirectory }?.walkTopDown()
+            ?.filter { it.isFile && (it.extension == "md" || it.extension == "mdc") }?.sortedBy { it.path }
+            ?.forEach { add(RuleKind.RULES_FOLDER, it) }
+        if (walkUp) {
+            val root = RulesAndMemory.gitRoot(start)
+            if (root != null && root != start) {
+                generateSequence(start.parentFile) { it.parentFile }.takeWhile { it.path.length >= root.path.length }
+                    .forEach { parent -> names.forEach { add(RuleKind.PARENT, File(parent, it)) } }
+            }
+        }
+        return result.distinctBy { runCatching { it.file.canonicalPath }.getOrDefault(it.file.path) }
+    }
+
+    /** Where Add Rule can write: the project's file, then the one for all projects. */
+    fun targets(workDir: String): List<Pair<String, File>> = listOfNotNull(
+        projectFile(File(workDir)).let { "This project (${it.name})" to it },
+        userFile?.let { "All your projects (${it.path.replace(System.getProperty("user.home"), "~")})" to it },
+    )
+
+    /** The project's rules file: the first of [names] that exists, else the first. */
+    private fun projectFile(start: File) = names.map { File(start, it) }.firstOrNull { it.isFile } ?: File(start, names.first())
+
+    companion object {
+        private val home get() = System.getProperty("user.home")
+
+        val CURSOR = RuleLayout(
+            userFile = null,
+            names = listOf("AGENTS.md"),
+            folder = ".cursor/rules",
+            walkUp = false,
+            note = "Cursor reads the project's AGENTS.md and the rule files in .cursor/rules (.mdc files, whose " +
+                "frontmatter says when each applies). Your rules for all projects are in Cursor's own settings.",
+        )
+
+        /** From Antigravity's built-in guide (agy-customizations/docs/rules.md). */
+        val ANTIGRAVITY = RuleLayout(
+            userFile = File(home, ".gemini/GEMINI.md"),
+            names = listOf("GEMINI.md", "AGENTS.md"),
+            folder = null,
+            walkUp = true,
+            note = "Antigravity reads GEMINI.md and AGENTS.md in the project and in each folder above it, up to the " +
+                "repository root; ~/.gemini/GEMINI.md is for all projects. New chats use changes.",
+        )
+    }
+}
+
+/**
  * Finds the instructions and memory Claude Code loads for a project: CLAUDE.md files (yours, the project's and its
  * parent folders'), CLAUDE.local.md, `.claude/rules`, the Instruction files that replace them, and the project's auto
  * memory (`~/.claude/projects/<project path>/memory`, or the `autoMemoryDirectory` setting).

@@ -31,6 +31,8 @@ class AcpSessionTest : BasePlatformTestCase() {
         override val installHint = "Install it."
         override val signInHint = "Sign in."
         override val signIn = CursorProfile.signIn
+        override val mcpStore = CursorProfile.mcpStore
+        override val ruleLayout = CursorProfile.ruleLayout
         override fun modeFor(mode: PermissionMode) = CursorProfile.modeFor(mode)
         override fun buildMode(autoAcceptEdits: Boolean) = "agent"
         override fun planRequest(method: String, params: JsonObject) = CursorProfile.planRequest(method, params)

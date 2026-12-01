@@ -13,7 +13,9 @@ import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.components.JBTextField
+import `in`.bleuphoenix.agentchat.cli.ClaudeMcpStore
 import `in`.bleuphoenix.agentchat.cli.McpKeys
+import `in`.bleuphoenix.agentchat.cli.McpStore
 import `in`.bleuphoenix.agentchat.cli.McpOAuth
 import `in`.bleuphoenix.agentchat.cli.McpScope
 import `in`.bleuphoenix.agentchat.cli.McpServer
@@ -22,12 +24,18 @@ import org.jetbrains.annotations.VisibleForTesting
 import javax.swing.JComponent
 
 /**
- * Adds or edits an MCP server. The API key, if any, is shown masked and saved in the keychain; [result] is the server
- * to save, with the key's reference in its place, and [key] the key typed (null to keep the stored one).
+ * Adds or edits an MCP server in [store]. For Claude the API key, if any, is shown masked and saved in the keychain;
+ * [result] is the server to save, with the key's reference in its place, and [key] the key typed (null to keep the
+ * stored one). Other agents' files take keys as typed, among the headers or variables.
  */
-class McpServerDialog(project: Project?, private val existing: McpServer?, private val taken: Set<Pair<String, McpScope>>) : DialogWrapper(project) {
+class McpServerDialog(
+    project: Project?,
+    private val existing: McpServer?,
+    private val taken: Set<Pair<String, McpScope>>,
+    private val store: McpStore = ClaudeMcpStore,
+) : DialogWrapper(project) {
 
-    private val found = existing?.let(McpKeys::find)
+    private val found = existing?.takeIf { store.usesKeychain }?.let(McpKeys::find)
 
     private lateinit var nameField: JBTextField
     private lateinit var typeBox: ComboBox<McpTransport>
@@ -71,11 +79,13 @@ class McpServerDialog(project: Project?, private val existing: McpServer?, priva
 
     override fun createCenterPanel(): JComponent = form(panel {
         row("Name:") {
-            nameField = textField().align(AlignX.FILL).comment("Claude's tools from it are named mcp__&lt;name&gt;__…").component
+            nameField = textField().align(AlignX.FILL)
+                .comment(if (store.usesKeychain) "Claude's tools from it are named mcp__&lt;name&gt;__…" else "Letters, digits, - and _.")
+                .component
             nameField.text = existing?.name.orEmpty()
         }
         row("Type:") {
-            typeBox = comboBox(McpTransport.entries, textListCellRenderer { it?.label }).component
+            typeBox = comboBox(store.transports, textListCellRenderer { it?.label }).component
             typeBox.selectedItem = existing?.transport ?: McpTransport.HTTP
             typeBox.addActionListener { updateType() }
         }
@@ -97,11 +107,14 @@ class McpServerDialog(project: Project?, private val existing: McpServer?, priva
             },
         )
         row("Scope:") {
-            scopeBox = comboBox(McpScope.entries, textListCellRenderer { it?.label })
-                .comment(".mcp.json servers are shared with the team through the repository; each person approves them once.")
+            scopeBox = comboBox(store.scopes, textListCellRenderer { it?.let(store::scopeLabel) })
+                .comment(
+                    if (store.usesKeychain) ".mcp.json servers are shared with the team through the repository; each person approves them once."
+                    else "",
+                )
                 .component
             scopeBox.selectedItem = existing?.scope ?: McpScope.USER
-        }
+        }.visible(store.scopes.size > 1)
         group("API Key") {
             row("Key:") {
                 keyField = cell(JBPasswordField()).align(AlignX.FILL).component
@@ -117,7 +130,7 @@ class McpServerDialog(project: Project?, private val existing: McpServer?, priva
             row {
                 comment("Kept in the system keychain, not in Claude Code's config, which holds a variable in its place.")
             }
-        }
+        }.visible(store.usesKeychain)
         oauthGroup = group("OAuth Sign-In") {
             val oauth = existing?.oauth
             row {
@@ -153,10 +166,13 @@ class McpServerDialog(project: Project?, private val existing: McpServer?, priva
                 metadataUrlField.text = oauth?.authServerMetadataUrl.orEmpty()
             }
         }
-        group("More Headers or Variables") {
+        group(if (store.usesKeychain) "More Headers or Variables" else "Headers or Variables") {
             row {
                 extraArea = textArea().rows(3).align(AlignX.FILL)
-                    .comment("One per line: <code>Name: value</code> headers, or <code>NAME=value</code> variables for a command. Saved as typed.")
+                    .comment(
+                        "One per line: <code>Name: value</code> headers, or <code>NAME=value</code> variables for a command. Saved as typed" +
+                            if (store.usesKeychain) "." else ", API keys included, e.g. <code>Authorization: Bearer …</code>.",
+                    )
                     .component
                 val stdio = existing?.transport == McpTransport.STDIO
                 val shown = (if (stdio) existing?.env else existing?.headers).orEmpty().filterKeys { it != found?.name }
@@ -170,7 +186,7 @@ class McpServerDialog(project: Project?, private val existing: McpServer?, priva
     private fun updateType() {
         val stdio = typeBox.selectedItem == McpTransport.STDIO
         urlRow.visible(!stdio)
-        oauthGroup.visible(!stdio)
+        oauthGroup.visible(!stdio && store.oauth)
         commandRows.forEach { it.visible(stdio) }
         // Offer the usual place for the key when none is set yet.
         val default = if (stdio) "API_KEY=${McpKeys.KEY_MARK}" else "Authorization: Bearer ${McpKeys.KEY_MARK}"
