@@ -98,7 +98,7 @@ ring (when usage is reported), keymap bridging.
 
 ## Not yet renamed (phase 1)
 
-The Kotlin package is still `in.bleuphoenix.claudechat`, class names still say Claude (`ClaudeChatSettings`,
+The Kotlin package is now `in.bleuphoenix.agentchat`, but class names still say Claude (`ClaudeChatSettings`,
 `ClaudeChatToolWindowFactory`, …), the optional descriptors are still `claudechat-*.xml`, the icons are still
 `claudeChat*.svg`, and much UI text says "Claude". Dev system properties (`claudechat.dev.*`,
 `claudechat.plansDir`) are unchanged too.

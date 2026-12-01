@@ -76,51 +76,51 @@
 
     <extensions defaultExtensionNs="com.intellij">
         <notificationGroup id="Agent Chat: Needs You" displayType="STICKY_BALLOON"/>
-        <actionPromoter implementation="in.bleuphoenix.claudechat.review.ChangeNavigationPromoter"/>
+        <actionPromoter implementation="in.bleuphoenix.agentchat.review.ChangeNavigationPromoter"/>
         <notificationGroup id="Agent Chat: Finished" displayType="BALLOON"/>
         <toolWindow id="Agent Chat"
                     anchor="right"
                     icon="/icons/claudeChat.svg"
-                    factoryClass="in.bleuphoenix.claudechat.ui.ClaudeChatToolWindowFactory"/>
+                    factoryClass="in.bleuphoenix.agentchat.ui.ClaudeChatToolWindowFactory"/>
         <intentionAction>
-            <className>in.bleuphoenix.claudechat.ide.FixWithClaudeIntention</className>
+            <className>in.bleuphoenix.agentchat.ide.FixWithClaudeIntention</className>
             <category>Agent Chat</category>
             <skipBeforeAfter>true</skipBeforeAfter>
         </intentionAction>
-        <fileEditorProvider implementation="in.bleuphoenix.claudechat.plan.PlanEditorProvider"/>
-        <fileEditorProvider implementation="in.bleuphoenix.claudechat.review.ReviewEditorProvider"/>
+        <fileEditorProvider implementation="in.bleuphoenix.agentchat.plan.PlanEditorProvider"/>
+        <fileEditorProvider implementation="in.bleuphoenix.agentchat.review.ReviewEditorProvider"/>
         <applicationConfigurable id="in.bleuphoenix.agentchat.settings"
                                  parentId="tools"
                                  displayName="Agent Chat Suite"
-                                 instance="in.bleuphoenix.claudechat.settings.ClaudeChatConfigurable"/>
+                                 instance="in.bleuphoenix.agentchat.settings.ClaudeChatConfigurable"/>
         <projectConfigurable id="in.bleuphoenix.agentchat.settings.mcp"
                              parentId="in.bleuphoenix.agentchat.settings"
                              displayName="MCP Servers"
-                             instance="in.bleuphoenix.claudechat.settings.McpServersConfigurable"/>
+                             instance="in.bleuphoenix.agentchat.settings.McpServersConfigurable"/>
         <projectConfigurable id="in.bleuphoenix.agentchat.settings.claudeCode"
                              parentId="in.bleuphoenix.agentchat.settings"
                              displayName="Claude Code Settings"
-                             instance="in.bleuphoenix.claudechat.settings.ClaudeCodeSettingsConfigurable"/>
+                             instance="in.bleuphoenix.agentchat.settings.ClaudeCodeSettingsConfigurable"/>
         <projectConfigurable id="in.bleuphoenix.agentchat.settings.commands"
                              parentId="in.bleuphoenix.agentchat.settings"
                              displayName="Commands"
-                             instance="in.bleuphoenix.claudechat.settings.CommandsConfigurable"/>
+                             instance="in.bleuphoenix.agentchat.settings.CommandsConfigurable"/>
         <projectConfigurable id="in.bleuphoenix.agentchat.settings.rules"
                              parentId="in.bleuphoenix.agentchat.settings"
                              displayName="Rules &amp; Memory"
-                             instance="in.bleuphoenix.claudechat.settings.RulesAndMemoryConfigurable"/>
+                             instance="in.bleuphoenix.agentchat.settings.RulesAndMemoryConfigurable"/>
     </extensions>
 
     <actions>
         <action id="AgentChat.AskAboutSelection"
-                class="in.bleuphoenix.claudechat.ide.AskClaudeAboutSelectionAction"
+                class="in.bleuphoenix.agentchat.ide.AskClaudeAboutSelectionAction"
                 text="Ask Agent About Selection"
                 description="Add the selected code and its location to the agent chat"
                 icon="/icons/claudeChat.svg">
             <add-to-group group-id="EditorPopupMenu" anchor="first"/>
         </action>
         <action id="AgentChat.InlineEdit"
-                class="in.bleuphoenix.claudechat.edit.InlineEditAction"
+                class="in.bleuphoenix.agentchat.edit.InlineEditAction"
                 text="Edit with Agent…"
                 description="Describe a change to the selected code, or code to add at the caret, and review the agent's edit in place"
                 icon="/icons/claudeChat.svg">
@@ -131,30 +131,30 @@
         </action>
         <group id="AgentChat.Menu" text="Agent Chat" popup="true" icon="/icons/claudeChat.svg"
                description="Ask the agent about the selected code, file or folder">
-            <action id="AgentChat.Explain" class="in.bleuphoenix.claudechat.ide.ExplainWithClaudeAction"
+            <action id="AgentChat.Explain" class="in.bleuphoenix.agentchat.ide.ExplainWithClaudeAction"
                     text="Explain" description="Ask the agent to explain the selected code, file or folder"/>
-            <action id="AgentChat.FindBugs" class="in.bleuphoenix.claudechat.ide.FindBugsWithClaudeAction"
+            <action id="AgentChat.FindBugs" class="in.bleuphoenix.agentchat.ide.FindBugsWithClaudeAction"
                     text="Find and Fix Bugs" description="Ask the agent to look for bugs in the selected code, file or folder and fix them"/>
-            <action id="AgentChat.Refactor" class="in.bleuphoenix.claudechat.ide.RefactorWithClaudeAction"
+            <action id="AgentChat.Refactor" class="in.bleuphoenix.agentchat.ide.RefactorWithClaudeAction"
                     text="Refactor" description="Ask the agent to make the selected code, file or folder easier to read without changing what it does"/>
-            <action id="AgentChat.WriteTests" class="in.bleuphoenix.claudechat.ide.WriteTestsWithClaudeAction"
+            <action id="AgentChat.WriteTests" class="in.bleuphoenix.agentchat.ide.WriteTestsWithClaudeAction"
                     text="Write Tests" description="Ask the agent to write unit tests for the selected code, file or folder"/>
             <separator/>
-            <action id="AgentChat.NewChatAboutThis" class="in.bleuphoenix.claudechat.ide.NewChatAboutThisAction"
+            <action id="AgentChat.NewChatAboutThis" class="in.bleuphoenix.agentchat.ide.NewChatAboutThisAction"
                     text="New Chat About This" description="Start an agent chat with the selected code, files or folders attached"/>
             <add-to-group group-id="EditorPopupMenu" anchor="after" relative-to-action="AgentChat.InlineEdit"/>
             <add-to-group group-id="ProjectViewPopupMenu" anchor="after" relative-to-action="NewGroup"/>
         </group>
         <group id="AgentChat.ConsoleMenu" text="Agent Chat" popup="true" icon="/icons/claudeChat.svg"
                description="Send this output to the agent">
-            <action id="AgentChat.ExplainConsole" class="in.bleuphoenix.claudechat.ide.ExplainConsoleOutputAction"
+            <action id="AgentChat.ExplainConsole" class="in.bleuphoenix.agentchat.ide.ExplainConsoleOutputAction"
                     text="Explain and Fix" description="Send the selected output (or its last lines) to the agent to explain it and fix what it shows"/>
-            <action id="AgentChat.AddConsole" class="in.bleuphoenix.claudechat.ide.AddConsoleOutputAction"
+            <action id="AgentChat.AddConsole" class="in.bleuphoenix.agentchat.ide.AddConsoleOutputAction"
                     text="Add to Chat" description="Add the selected output (or its last lines) to the agent chat's message"/>
             <add-to-group group-id="ConsoleEditorPopupMenu" anchor="first"/>
         </group>
         <action id="AgentChat.FocusChat"
-                class="in.bleuphoenix.claudechat.ide.FocusChatAction"
+                class="in.bleuphoenix.agentchat.ide.FocusChatAction"
                 text="Focus Agent Chat"
                 description="Move to the agent chat's message box, adding the selected code to its context"
                 icon="/icons/claudeChat.svg">
@@ -163,7 +163,7 @@
             <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta shift J" replace-all="true"/>
         </action>
         <action id="AgentChat.ToggleActivity"
-                class="in.bleuphoenix.claudechat.ide.ToggleActivityAction"
+                class="in.bleuphoenix.agentchat.ide.ToggleActivityAction"
                 text="Toggle Agent Chat Activity"
                 description="Open or close the strip above the chat's message box: tasks, background work, changed files and commands"
                 icon="/icons/claudeChat.svg">
@@ -172,7 +172,7 @@
             <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta alt J" replace-all="true"/>
         </action>
         <action id="AgentChat.NextChange"
-                class="in.bleuphoenix.claudechat.review.NextClaudeChangeAction"
+                class="in.bleuphoenix.agentchat.review.NextClaudeChangeAction"
                 text="Next Agent Change"
                 description="Go to the next change the agent made that's waiting for review, then on to the next file">
             <keyboard-shortcut keymap="$default" first-keystroke="F7"/>
@@ -180,7 +180,7 @@
             <keyboard-shortcut keymap="Mac OS X" first-keystroke="F7"/>
         </action>
         <action id="AgentChat.PreviousChange"
-                class="in.bleuphoenix.claudechat.review.PreviousClaudeChangeAction"
+                class="in.bleuphoenix.agentchat.review.PreviousClaudeChangeAction"
                 text="Previous Agent Change"
                 description="Go to the previous change the agent made that's waiting for review, then back to the previous file">
             <keyboard-shortcut keymap="$default" first-keystroke="shift F7"/>
@@ -188,7 +188,7 @@
             <keyboard-shortcut keymap="Mac OS X" first-keystroke="shift F7"/>
         </action>
         <action id="AgentChat.AcceptChange"
-                class="in.bleuphoenix.claudechat.review.AcceptClaudeChangeAction"
+                class="in.bleuphoenix.agentchat.review.AcceptClaudeChangeAction"
                 text="Accept Agent Change"
                 description="Accept the change the agent made at the caret and go to the next one">
             <keyboard-shortcut keymap="$default" first-keystroke="control Y"/>
@@ -196,7 +196,7 @@
             <keyboard-shortcut keymap="Mac OS X" first-keystroke="meta Y"/>
         </action>
         <action id="AgentChat.RejectChange"
-                class="in.bleuphoenix.claudechat.review.RejectClaudeChangeAction"
+                class="in.bleuphoenix.agentchat.review.RejectClaudeChangeAction"
                 text="Reject Agent Change"
                 description="Reject the change the agent made at the caret, putting the old lines back, and go to the next one">
             <keyboard-shortcut keymap="$default" first-keystroke="control N"/>

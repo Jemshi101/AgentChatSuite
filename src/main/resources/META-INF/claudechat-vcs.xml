@@ -1,7 +1,7 @@
 <idea-plugin>
     <actions>
         <action id="AgentChat.GenerateCommitMessage"
-                class="in.bleuphoenix.claudechat.vcs.GenerateCommitMessageAction"
+                class="in.bleuphoenix.agentchat.vcs.GenerateCommitMessageAction"
                 text="Generate Commit Message with Agent"
                 description="Have the agent write a commit message for the changes ticked for commit, guided by any draft in the box"
                 icon="/icons/claudeChat.svg">
