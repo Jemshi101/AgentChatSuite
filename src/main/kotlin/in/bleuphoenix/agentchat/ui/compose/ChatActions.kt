@@ -100,6 +100,9 @@ interface ChatActions {
     /** Replaces the typed `/query` with [command], ready for its arguments. */
     fun pickSlash(command: SlashCommand)
 
+    /** Switches a chat that hasn't started to agent [id] (an `AgentBackend` id); new chats start with it too. */
+    fun selectAgent(id: String) {}
+
     /** Switches the chat's model ([value] as `--model` takes it); new chats start with it too. */
     fun selectModel(value: String)
 

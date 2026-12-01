@@ -238,6 +238,7 @@ fun Composer(state: ChatState, actions: ChatActions) {
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AgentSelector(state.agents, state.agent, canSwitch = state.items.isEmpty() && !state.busy, actions)
                 ModeSelector(state.mode, actions)
                 ModelSelector(state.models, state.model, actions)
                 EffortSelector(state.models, state.model, state.effort, actions)

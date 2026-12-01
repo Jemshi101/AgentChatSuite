@@ -27,6 +27,7 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
     private var savedCliPath: String? = null
     private var savedModel: String? = null
     private var savedEffort: String? = null
+    private var savedAgent: String? = null
 
     override fun setUp() {
         super.setUp()
@@ -40,6 +41,8 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
         savedCliPath = options.cliPath
         savedModel = options.model
         savedEffort = options.effort
+        savedAgent = options.agent
+        options.agent = "claude"
         options.effort = null
         options.cliPath = launcher.path
         options.model = null
@@ -56,10 +59,28 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
             AgentChatSettings.options.cliPath = savedCliPath
             AgentChatSettings.options.model = savedModel
             AgentChatSettings.options.effort = savedEffort
+            AgentChatSettings.options.agent = savedAgent
             dir.deleteRecursively()
         } finally {
             super.tearDown()
         }
+    }
+
+    fun `test a new chat can switch agents until it starts, and the choice sticks for new chats`() {
+        panel.selectAgent("cursor")
+        assertEquals("cursor", panel.state.agent)
+        assertEquals("Sign in to Cursor", panel.state.signIn.title)
+        assertEquals("Claude's models are gone", null, panel.state.model)
+        assertEquals("cursor", AgentChatSettings.options.agent)
+
+        panel.selectAgent("claude")
+        waitFor { panel.state.models.isNotEmpty() }
+        type("hello")
+        waitFor { !panel.state.busy && panel.state.items.any { it is AssistantTextItem } }
+
+        panel.selectAgent("antigravity")
+        assertEquals("a started chat keeps its agent", "claude", panel.state.agent)
+        assertTrue(panel.state.items.filterIsInstance<NoticeItem>().any { it.text.contains("keeps its agent") })
     }
 
     fun `test Send now reaches Claude within the running task`() {

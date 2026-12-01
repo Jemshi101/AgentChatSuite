@@ -150,16 +150,23 @@ class ChatPanel(
         },
     )
 
-    /** The agent this chat runs: a past chat's, else `-Pagent=` with runIde, else Settings → New Chats → Agent. */
-    private val backend: AgentBackend = AgentBackends.byId(agentId ?: System.getProperty(DEV_AGENT) ?: AgentChatSettings.options.agent)
+    /**
+     * The agent this chat runs: a past chat's, else `-Pagent=` with runIde, else Settings → New Chats → Agent. It can
+     * be changed from the chat's agent picker until the first message ([selectAgent]).
+     */
+    private var backend: AgentBackend = AgentBackends.byId(agentId ?: System.getProperty(DEV_AGENT) ?: AgentChatSettings.options.agent)
 
     // Claude's catalog, model and effort settings are Claude's; other agents report their own (ModelsReported).
-    private val isClaude = backend === ClaudeBackend
+    private val isClaude get() = backend === ClaudeBackend
 
-    private val session: AgentSession = backend.newSession(
-        workDir = workDir,
-        listener = object : AgentSession.Listener {
+    private var session: AgentSession = newSession()
+
+    /** A session of [backend]; its events are dropped once the chat has switched to another agent's session. */
+    private fun newSession(): AgentSession {
+        lateinit var created: AgentSession
+        created = backend.newSession(workDir, object : AgentSession.Listener {
             override fun onEvents(events: List<AgentEvent>) = onEdt {
+                if (session !== created) return@onEdt
                 events.forEach { event ->
                     val answered = event is AgentEvent.PermissionRequested && (approveReadOnly(event) || declineInAskMode(event))
                     if (!answered) reducer.apply(event)
@@ -167,6 +174,7 @@ class ChatPanel(
             }
 
             override fun onExit(exitCode: Int, stderr: String) = onEdt {
+                if (session !== created) return@onEdt
                 reducer.endTurn()
                 if (exitCode != 0) {
                     val details = stderr.trim().takeIf { it.isNotEmpty() }?.let { ":\n$it" }.orEmpty()
@@ -174,8 +182,9 @@ class ChatPanel(
                 }
                 sendNextQueued()
             }
-        },
-    )
+        })
+        return created
+    }
 
     // Streamed text is copied into the UI state a few times per frame-ish, not per token.
     private val flushTimer = Timer(STREAM_FLUSH_MS) { reducer.flush() }
@@ -194,7 +203,7 @@ class ChatPanel(
         Disposer.register(this, session)
         KeymapBridge.install(component, this)
         state.review = reviews.state
-        state.signIn = backend.signIn.text
+        state.agents = AgentBackends.ALL.map { it.id to it.displayName }
 
         // Start in the configured mode; the session isn't running yet, so this only sets its launch flag.
         val defaultMode = PermissionMode.fromCli(
@@ -202,12 +211,8 @@ class ChatPanel(
         )
         state.mode = defaultMode
         session.setMode(defaultMode)
-        if (isClaude) {
-            state.model = AgentChatSettings.options.model
-            state.effort = AgentChatSettings.options.effort
-        }
+        showAgent()
         ChatAppearance.fontPercent = AgentChatSettings.options.chatFontPercent
-        if (isClaude) loadCatalog()
         state.shortcutTips = shortcutTips()
         background {
             val files = InstructionFiles.resolve(workDir, InstructionFiles.names(AgentChatSettings.options.instructionFiles))
@@ -565,6 +570,39 @@ class ChatPanel(
                 Messages.NO -> proceed()
             }
         }, ModalityState.nonModal(), project.disposed)
+    }
+
+    // ---- Agent ----------------------------------------------------------------------------------------------------
+
+    /** The chat's agent in the UI: its name, sign-in card and models (Claude's catalog, or the agent's own). */
+    private fun showAgent() {
+        state.agent = backend.id
+        state.signIn = backend.signIn.text
+        state.models = emptyList()
+        state.commands = emptyList()
+        state.model = if (isClaude) AgentChatSettings.options.model else null
+        state.effort = if (isClaude) AgentChatSettings.options.effort else null
+        if (isClaude) loadCatalog()
+    }
+
+    /** Switches a chat that hasn't started to another agent; the choice sticks for new chats, like the model's. */
+    override fun selectAgent(id: String) {
+        val next = AgentBackends.byId(id)
+        if (next === backend) return
+        if (state.items.isNotEmpty() || state.busy || session.sessionId != null) {
+            reducer.addNotice("A chat keeps its agent once it has started. Open a new chat to use ${next.displayName}.", isError = false)
+            return
+        }
+        val old = session
+        backend = next
+        session = newSession()
+        Disposer.register(this, session)
+        session.setMode(state.mode)
+        toCli { Disposer.dispose(old) }
+        AgentChatSettings.options.agent = next.id
+        showAgent()
+        loadRecentChats()
+        LOG.info("Chat switched to ${next.displayName}")
     }
 
     // ---- History --------------------------------------------------------------------------------------------------

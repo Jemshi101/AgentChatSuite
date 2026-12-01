@@ -232,6 +232,51 @@ fun EffortSelector(models: List<ModelOption>, model: String?, selected: String?,
     }
 }
 
+/**
+ * The chat's agent, as a quiet chip; until the chat starts ([canSwitch]) clicking it lists the agents to switch to.
+ * Hidden when there's only one agent.
+ */
+@Composable
+fun AgentSelector(agents: List<Pair<String, String>>, selected: String, canSwitch: Boolean, actions: ChatActions) {
+    if (agents.size < 2) return
+    val colors = chatColors()
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(8.dp)
+    val name = agents.firstOrNull { it.first == selected }?.second ?: selected
+    Box {
+        Row(
+            Modifier
+                .clip(shape)
+                .then(if (canSwitch) Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { open = !open } else Modifier)
+                .padding(start = 6.dp, end = 4.dp, top = 3.dp, bottom = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(name, style = smallStyle(), color = colors.muted, maxLines = 1)
+            if (canSwitch) ChevronGlyph(colors.muted, Modifier.rotate(90f))
+        }
+        if (open && canSwitch) {
+            PopupMenu(
+                onDismissRequest = {
+                    open = false
+                    true
+                },
+                horizontalAlignment = Alignment.Start,
+            ) {
+                agents.forEach { (id, label) ->
+                    selectableItem(
+                        selected = id == selected,
+                        onClick = {
+                            open = false
+                            actions.selectAgent(id)
+                        },
+                    ) { Text(label) }
+                }
+            }
+        }
+    }
+}
+
 /** The model in use, as a quiet chip like the mode selector; clicking it lists the models the CLI offers. */
 @Composable
 fun ModelSelector(models: List<ModelOption>, selected: String?, actions: ChatActions) {

@@ -35,6 +35,10 @@ class ChatState {
     /** What the sign-in card says for this chat's agent. */
     var signIn: SignInText = SignInText.CLAUDE
 
+    /** The chat's agent (an `AgentBackend` id), and the agents it can switch to before it starts: id to name. */
+    var agent by mutableStateOf("claude")
+    var agents by mutableStateOf<List<Pair<String, String>>>(emptyList())
+
     /** Files or an image are being dragged over the chat; it shows where to drop them. */
     var dropping by mutableStateOf(false)
 
