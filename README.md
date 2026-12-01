@@ -5,7 +5,7 @@ the agent CLIs you already use and draws the conversation in a tool window, so y
 servers apply as they do in the terminal. Every change an agent makes can be reviewed in the editor.
 
 Based on [Claude Chat Suite](https://github.com/Jemshi101/ClaudeChat) 2.53.1, and maintained separately from it.
-Not made by or affiliated with Anthropic, Cursor, GitHub or Google.
+Not made by or affiliated with Anthropic, Cursor, GitHub, Google or OpenAI.
 
 ## Agents
 
@@ -15,6 +15,7 @@ Not made by or affiliated with Anthropic, Cursor, GitHub or Google.
 | Cursor | `agent acp` (Agent Client Protocol) | Planned |
 | GitHub Copilot | `copilot --acp --stdio` (ACP, public preview) | Planned |
 | Antigravity | `agy acp` (ACP, Antigravity CLI 1.5.0+) | Planned |
+| OpenAI Codex | `codex-acp` adapter over `codex app-server` (ACP) | Planned |
 
 The plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
@@ -57,4 +58,5 @@ and a Java to start Gradle. The code compiles with JDK 21.
 GPL-3.0 (see [LICENSE](LICENSE)), with the additional attribution term in [NOTICE](NOTICE).
 
 "Claude" is a trademark of Anthropic, PBC; "Cursor" of Anysphere, Inc.; "GitHub Copilot" of GitHub, Inc.;
-"Antigravity" of Google LLC. This project isn't made by or affiliated with any of them.
+"Antigravity" of Google LLC; "Codex" and "OpenAI" of OpenAI. This project isn't made by or affiliated with any of
+them.

@@ -7,8 +7,8 @@
         the agent CLIs you already use, with your own sign-in, rules, skills and MCP servers, and every change an agent
         makes lands in the editor where you can review it one by one.</p>
 
-        <p>Supported agents: Claude Code today; Cursor, GitHub Copilot and Antigravity (through the Agent Client
-        Protocol) are in progress.</p>
+        <p>Supported agents: Claude Code today; Cursor, GitHub Copilot, Antigravity and OpenAI Codex (through the
+        Agent Client Protocol) are in progress.</p>
 
         <h3>Features</h3>
         <ul>
@@ -44,7 +44,7 @@
         </ol>
 
         <p>Based on Claude Chat Suite by Jemsheer K D (BleuPhoenix). Open source under GPL-3.0. Not made by or
-        affiliated with Anthropic, Cursor, GitHub or Google.</p>
+        affiliated with Anthropic, Cursor, GitHub, Google or OpenAI.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>

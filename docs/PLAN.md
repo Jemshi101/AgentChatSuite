@@ -12,8 +12,9 @@ time.
 | Cursor | ACP (JSON-RPC 2.0 over stdio) | `agent acp` | Also has `agent -p --output-format stream-json`. |
 | GitHub Copilot | ACP | `copilot --acp --stdio` | Public preview; tolerate unknown fields. |
 | Antigravity | ACP | `agy acp` (`--login` signs in) | Antigravity CLI 1.5.0+. The `agy` that ships with the Antigravity editor (v1.107 here) is the editor launcher, not the agent CLI: detect it and reject it. |
+| OpenAI Codex | ACP through the `codex-acp` adapter | `npx @agentclientprotocol/codex-acp` | The Codex CLI has no ACP mode of its own; the adapter (agentclientprotocol/codex-acp, formerly zed-industries/codex-acp) runs `codex app-server` and translates. Fallback: talk to `codex app-server` (Codex's own JSON-RPC over stdio) directly. |
 
-Three of the four speak ACP, so one ACP client covers them; Claude keeps its native adapter.
+Four of the five speak ACP (Codex through its adapter), so one ACP client covers them; Claude keeps its native adapter.
 
 ## Architecture
 
@@ -23,7 +24,7 @@ Gradle modules:
 - `agent-api`: `AgentBackend`, `AgentSession`, `AgentEvent`, `AgentCapabilities`, provider interfaces.
 - `agent-claude`: today's `cli/` code behind the interfaces.
 - `agent-acp`: generic ACP client.
-- `agent-cursor`, `agent-copilot`, `agent-antigravity`: thin ACP profiles (command, sign-in, rules, commands, MCP
+- `agent-cursor`, `agent-copilot`, `agent-antigravity`, `agent-codex`: thin ACP profiles (command, sign-in, rules, commands, MCP
   config locations).
 
 ```kotlin
@@ -49,23 +50,25 @@ sealed interface AgentEvent  // TextDelta, ThinkingDelta, ToolCall(kind), ToolUp
 `ChatEventReducer` consumes `AgentEvent` instead of Claude's raw JSON; the Claude parsing moves into
 `agent-claude` as a translator. `AgentCapabilities` hides or greys out what an agent can't do.
 
-The ACP client implements the client side of `fs/read_text_file`, `fs/write_text_file` and `terminal/*`, so agent
-writes go through the IDE: review baselines come for free, open editors stay in sync, and Ask mode can refuse writes.
+The ACP client implements the client side of `fs/read_text_file`, `fs/write_text_file` and `terminal/*`, so agents
+that use them write through the IDE. Cursor doesn't (see `PROTOCOL-acp.md`): it writes files and runs commands
+itself, so review baselines come from the `diff` content of its edit tool calls, and open editors are refreshed
+from disk when an edit completes.
 
 ## Feature mapping
 
-| Feature | Claude | ACP agents (Cursor, Copilot, Antigravity) |
+| Feature | Claude | ACP agents (Cursor, Copilot, Antigravity, Codex) |
 |---|---|---|
 | Chat, streaming, tool cards, stop | native | `session/update`, `session/cancel` |
 | Permission prompts | `can_use_tool` control request | `session/request_permission` |
-| Change review, checkpoints | CLI's original file in the tool result | intercepted `fs/write_text_file`, or `diff` tool content |
-| Plan / Ask / Debug / Auto modes | as today | ACP session modes where offered, else plugin-side gate plus prompt |
+| Change review, checkpoints | CLI's original file in the tool result | `diff` tool content (Cursor), or intercepted `fs/write_text_file` |
+| Plan / Ask / Debug / Auto modes | as today | ACP session modes where offered (Cursor: `agent`, `plan`, `ask`; plans arrive as `cursor/create_plan`), else plugin-side gate plus prompt |
 | History | `~/.claude/projects` transcripts | `session/list` / `session/load` / `session/resume` where offered, else the plugin's own store |
-| Rules and memory | `CLAUDE.md`, memory | `AGENTS.md`, `.cursor/rules`, `.github/copilot-instructions.md`, Antigravity rules |
-| Commands | `.claude/commands` | `.cursor/commands`, Copilot prompt files, Antigravity workflows |
-| MCP servers page | `claude mcp` | each agent's MCP config file |
-| Sign-in | `claude auth login` | `agent login`, Copilot `/login`, `agy acp --login` |
-| Edit with…, Apply, commit message, Fix | `claude -p` | each CLI's print mode, or a tool-less ACP session |
+| Rules and memory | `CLAUDE.md`, memory | `AGENTS.md` (also Codex's), `.cursor/rules`, `.github/copilot-instructions.md`, Antigravity rules |
+| Commands | `.claude/commands` | `.cursor/commands`, Copilot prompt files, Antigravity workflows, Codex prompts (`~/.codex/prompts`) |
+| MCP servers page | `claude mcp` | each agent's MCP config file (Codex: `~/.codex/config.toml`) |
+| Sign-in | `claude auth login` | `agent login`, Copilot `/login`, `agy acp --login`, `codex login` |
+| Edit with…, Apply, commit message, Fix | `claude -p` | each CLI's print mode (Codex: `codex exec`), or a tool-less ACP session |
 
 Agent-independent, stays in `core`: Mermaid, voice, notifications, Logcat/console actions, paste chips, context
 ring (when usage is reported), keymap bridging.
@@ -74,10 +77,10 @@ ring (when usage is reported), keymap bridging.
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0. Setup and spike | Repository with its own identity (done). Install the Cursor, Copilot and Antigravity CLIs; record real ACP sessions into `docs/PROTOCOL-acp.md`; confirm the feature mapping; try Android Studio's own agent window (Rabbit 2) and note what it already covers. | Protocol notes written, mapping confirmed |
+| 0. Setup and spike | Repository with its own identity (done). Cursor recorded (done). Install the Cursor, Copilot, Antigravity and Codex CLIs (Codex with the `codex-acp` adapter); record real ACP sessions into `docs/PROTOCOL-acp.md`; for Codex, also record a `codex app-server` session and decide between the adapter and talking to it directly; confirm the feature mapping; try Android Studio's own agent window (Rabbit 2) and note what it already covers. | Protocol notes written, mapping confirmed, Codex transport chosen |
 | 1. Refactor | Package rename, modules, `AgentEvent`, Claude behind the interfaces | All tests pass; Claude chats behave as in Claude Chat Suite 2.53.1 |
 | 2. ACP client + Cursor | ACP client, client-side fs/terminal, review via `fs/write`, Cursor profile | Chat, permissions, review and modes work with Cursor |
-| 3. Copilot and Antigravity | Their profiles, sign-in, rules, commands and MCP providers | Same as phase 2 for both |
+| 3. Copilot, Antigravity and Codex | Their profiles, sign-in, rules, commands and MCP providers | Same as phase 2 for all three |
 | 4. Agent UI | Agent picker per chat, per-agent settings pages, welcome screen showing installed agents | Every row of the mapping works or is hidden |
 | 5. Release | Icon, screenshots, Marketplace listing, Windows checks | `verifyPlugin` reports Compatible; first upload made |
 
@@ -95,6 +98,10 @@ ring (when usage is reported), keymap bridging.
 3. Android Studio Rabbit 2 already hosts ACP agents in its own window; the plugin's value is the Cursor-style
    workflow on top (review, plans, modes, checkpoints, Edit with…, Logcat actions, per-agent settings).
 4. Antigravity's ACP docs mention a different launch for Android Studio; check which applies to a JetBrains plugin.
+5. Cursor's plans, questions and to-dos are its own `cursor/*` extensions, undocumented now that its ACP page
+   redirects to Grok Build's docs; the recordings are the reference and may need redoing as the CLI changes.
+6. Codex's ACP comes from a community adapter, not OpenAI, and must keep up with `codex app-server`; if it lags,
+   switch Codex to a direct `codex app-server` client.
 
 ## Still named for Claude
 
