@@ -2,6 +2,7 @@ package `in`.bleuphoenix.agentchat.ui
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.review.ReviewState
 import `in`.bleuphoenix.agentchat.ui.compose.compactedLabel
 import org.junit.Assert.assertEquals
@@ -41,6 +42,28 @@ class ChatEventReducerTest {
 
     private fun result(subtype: String = "success") =
         event("""{"type":"result","subtype":"$subtype","duration_ms":1500,"total_cost_usd":0.01}""")
+
+    @Test
+    fun `a turn told in agent events alone, as an ACP agent would report it`() {
+        reducer.addUserMessage("fix the typo")
+        reducer.apply(AgentEvent.TextStarted("t1"))
+        reducer.apply(AgentEvent.TextDelta("t1", "Fixing it."))
+        reducer.apply(
+            AgentEvent.ToolStarted("call-1", "Edit", "Greeting.kt", input = null, filePath = "/p/Greeting.kt", diffable = false),
+        )
+        reducer.apply(AgentEvent.ToolFinished("call-1", "", isError = false))
+        reducer.apply(AgentEvent.ContextUsed(9_633))
+        reducer.apply(AgentEvent.TurnEnded(failed = false, durationMs = 2_000))
+
+        assertEquals("Fixing it.", state.items.filterIsInstance<AssistantTextItem>().single().text)
+        val tool = state.items.filterIsInstance<ToolItem>().single()
+        assertEquals(ToolStatus.Succeeded, tool.status)
+        assertEquals("(no output)", tool.result)
+        assertEquals(listOf("Edit"), succeeded)
+        assertEquals(9_633L, state.context?.used)
+        assertEquals(listOf(false), turnEnds)
+        assertFalse(state.busy)
+    }
 
     @Test
     fun `streamed text accumulates and appears on flush`() {
