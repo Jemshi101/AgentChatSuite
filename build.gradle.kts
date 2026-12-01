@@ -103,11 +103,11 @@ tasks.named<RunIdeTask>("runIde") {
         args(project)
         jvmArgs("-Didea.trust.all.projects=true")
     }
-    providers.gradleProperty("autoPrompt").orNull?.let { jvmArgs("-Dclaudechat.dev.autoPrompt=$it") }
-    providers.gradleProperty("autoMode").orNull?.let { jvmArgs("-Dclaudechat.dev.autoMode=$it") }
-    providers.gradleProperty("autoAttach").orNull?.let { jvmArgs("-Dclaudechat.dev.autoAttach=$it") }
-    providers.gradleProperty("autoResume").orNull?.let { jvmArgs("-Dclaudechat.dev.autoResume=true") }
-    providers.gradleProperty("autoSteps").orNull?.let { jvmArgs("-Dclaudechat.dev.autoSteps=$it") }
+    providers.gradleProperty("autoPrompt").orNull?.let { jvmArgs("-Dagentchat.dev.autoPrompt=$it") }
+    providers.gradleProperty("autoMode").orNull?.let { jvmArgs("-Dagentchat.dev.autoMode=$it") }
+    providers.gradleProperty("autoAttach").orNull?.let { jvmArgs("-Dagentchat.dev.autoAttach=$it") }
+    providers.gradleProperty("autoResume").orNull?.let { jvmArgs("-Dagentchat.dev.autoResume=true") }
+    providers.gradleProperty("autoSteps").orNull?.let { jvmArgs("-Dagentchat.dev.autoSteps=$it") }
     providers.gradleProperty("testScript").orNull?.let {
         // Compose panels draw through Skia by default, which %takeScreenshot can't capture.
         jvmArgs("-Dtestscript.filename=$it", "-Dcompose.swing.render.on.graphics=true")
@@ -116,5 +116,5 @@ tasks.named<RunIdeTask>("runIde") {
 
 // Tests write plan files under build/, not the user's ~/.claude/plans (see PlanFiles).
 tasks.named<Test>("test") {
-    systemProperty("claudechat.plansDir", layout.buildDirectory.dir("test-plans").get().asFile.path)
+    systemProperty("agentchat.plansDir", layout.buildDirectory.dir("test-plans").get().asFile.path)
 }

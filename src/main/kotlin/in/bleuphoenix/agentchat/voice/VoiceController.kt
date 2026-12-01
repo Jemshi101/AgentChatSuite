@@ -4,7 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.text.TextRange
 import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.util.SystemInfo
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import `in`.bleuphoenix.agentchat.ui.ChatState
 import `in`.bleuphoenix.agentchat.ui.VoicePhase
 import java.io.File
@@ -34,7 +34,7 @@ class VoiceController(
 
     private fun start() {
         state.voiceMessage = null
-        val options = ClaudeChatSettings.options
+        val options = AgentChatSettings.options
         val plan = VoiceInput.plan(
             VoiceEngine.of(options.voiceInput),
             Whisper.findExecutable(options.whisperPath),

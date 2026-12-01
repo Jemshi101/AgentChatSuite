@@ -36,9 +36,9 @@ class PlanService {
 
 /** Plan files are the markdown files in ~/.claude/plans: the CLI's own, and the readable copies the chat opens. */
 object PlanFiles {
-    // claudechat.plansDir: set by the build for tests.
+    // agentchat.plansDir: set by the build for tests.
     private val directory: String by lazy {
-        (System.getProperty("claudechat.plansDir")?.let(::File) ?: File(System.getProperty("user.home"), ".claude/plans")).canonicalPath
+        (System.getProperty("agentchat.plansDir")?.let(::File) ?: File(System.getProperty("user.home"), ".claude/plans")).canonicalPath
     }
 
     /** The plans-directory file named after [title], new or existing (a chat rewrites its own plan file). */

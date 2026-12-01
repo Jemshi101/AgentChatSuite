@@ -7,7 +7,7 @@ import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import `in`.bleuphoenix.agentchat.review.ReviewService
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.File
 import java.nio.file.Files
 
@@ -27,15 +27,15 @@ class InlineEditTest : BasePlatformTestCase() {
             writeText("#!/bin/sh\nexec /usr/bin/python3 -I '${script.path}' \"$@\"\n")
             setExecutable(true)
         }
-        savedCliPath = ClaudeChatSettings.options.cliPath
-        ClaudeChatSettings.options.cliPath = launcher.path
+        savedCliPath = AgentChatSettings.options.cliPath
+        AgentChatSettings.options.cliPath = launcher.path
         File(project.basePath!!).mkdirs()
         reviews.takeRejectionNote()
     }
 
     override fun tearDown() {
         try {
-            ClaudeChatSettings.options.cliPath = savedCliPath
+            AgentChatSettings.options.cliPath = savedCliPath
             reviews.state.files.toList().let { if (it.isNotEmpty()) reviews.acceptFiles(it) }
             PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
             FileEditorManager.getInstance(project).let { manager -> manager.openFiles.forEach(manager::closeFile) }

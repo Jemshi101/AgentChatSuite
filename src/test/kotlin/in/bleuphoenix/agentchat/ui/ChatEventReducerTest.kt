@@ -108,7 +108,7 @@ class ChatEventReducerTest {
         event("""{"type":"result","subtype":"error_max_turns","is_error":true,"num_turns":11,"duration_ms":900}""")
         val notice = state.items.filterIsInstance<NoticeItem>().single()
         assertFalse(notice.isError)
-        assertTrue(notice.text, notice.text.startsWith("Claude stopped after 11 steps, the turn limit in Settings."))
+        assertTrue(notice.text, notice.text.startsWith("The agent stopped after 11 steps, the turn limit in Settings."))
         assertFalse(state.busy)
     }
 
@@ -147,7 +147,7 @@ class ChatEventReducerTest {
             "rules":[{"toolName":"Bash","ruleContent":"mkdir -p out"}]}]}}""",
         )
         val item = state.items.filterIsInstance<PermissionItem>().single()
-        assertEquals("Allow Claude to use Bash?", item.title)
+        assertEquals("Allow the agent to use Bash?", item.title)
         assertEquals("Make dir", item.detail)
         assertEquals("rule", item.reason)
         assertFalse(item.reviewable)

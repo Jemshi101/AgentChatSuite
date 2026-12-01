@@ -5,16 +5,16 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ClaudeChatSettingsTest {
+class AgentChatSettingsTest {
 
-    private fun loaded(setUp: ClaudeChatSettings.Options.() -> Unit) =
-        ClaudeChatSettings().apply { loadState(ClaudeChatSettings.Options().apply(setUp)) }.state
+    private fun loaded(setUp: AgentChatSettings.Options.() -> Unit) =
+        AgentChatSettings().apply { loadState(AgentChatSettings.Options().apply(setUp)) }.state
 
     @Test
     fun `new installs start with Cursor command sync off`() {
-        val settings = ClaudeChatSettings().apply { noStateLoaded() }
+        val settings = AgentChatSettings().apply { noStateLoaded() }
         assertFalse(settings.state.syncCursorCommands)
-        assertEquals(ClaudeChatSettings.SETTINGS_VERSION, settings.state.settingsVersion)
+        assertEquals(AgentChatSettings.SETTINGS_VERSION, settings.state.settingsVersion)
     }
 
     @Test

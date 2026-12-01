@@ -1,6 +1,6 @@
 <idea-plugin>
     <actions>
-        <group id="AgentChat.LogcatMenu" text="Agent Chat" popup="true" icon="/icons/claudeChat.svg"
+        <group id="AgentChat.LogcatMenu" text="Agent Chat" popup="true" icon="/icons/agentChat.svg"
                description="Send these Logcat lines to the agent">
             <action id="AgentChat.ExplainLogcat" class="in.bleuphoenix.agentchat.ide.ExplainLogcatAction"
                     text="Explain and Fix" description="Send the selected Logcat lines (or the last ones) to the agent to explain them and fix what they show"/>

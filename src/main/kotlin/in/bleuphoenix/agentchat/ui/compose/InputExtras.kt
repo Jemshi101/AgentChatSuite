@@ -105,7 +105,7 @@ fun WhileWorkingChoices(actions: ChatActions) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Claude is working:", style = smallStyle(), color = colors.muted, maxLines = 1)
+        Text("The agent is working:", style = smallStyle(), color = colors.muted, maxLines = 1)
         ChoicePill("Queue", "Enter", actions::send)
         ChoicePill("Send now", if (mac) "⌥Enter" else "Alt+Enter", actions::sendNow)
         ChoicePill("Stop & send", if (mac) "⌘Enter" else "Ctrl+Enter", actions::stopAndSend)
@@ -146,7 +146,7 @@ fun QueuedMessages(queued: List<QueuedMessage>, actions: ChatActions) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            if (queued.size == 1) "Queued · sent when Claude finishes" else "${queued.size} queued · sent in order when Claude finishes",
+            if (queued.size == 1) "Queued · sent when the agent finishes" else "${queued.size} queued · sent in order when the agent finishes",
             style = smallStyle(),
             color = colors.muted,
         )

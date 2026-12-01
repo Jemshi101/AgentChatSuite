@@ -193,11 +193,11 @@ private fun EmptyState(state: ChatState, actions: ChatActions) {
         Spacer(Modifier.height(6.dp))
         Text(
             if (state.mode.id == "ask") {
-                "Claude reads and searches this project to answer your questions. It doesn't edit files or run commands."
+                "The agent reads and searches this project to answer your questions. It doesn't edit files or run commands."
             } else if (state.mode.id == DebugMode.ID) {
-                "Describe the bug. Claude adds logging to test its ideas, you reproduce the bug, and it fixes the cause the logs show."
+                "Describe the bug. The agent adds logging to test its ideas, you reproduce the bug, and it fixes the cause the logs show."
             } else {
-                "Claude can read files, run commands and make edits in this project. ${state.mode.description}".trim()
+                "The agent can read files, run commands and make edits in this project. ${state.mode.description}".trim()
             },
             color = colors.muted,
             textAlign = TextAlign.Center,

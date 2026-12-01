@@ -150,7 +150,7 @@ interface ChatActions {
     fun renameSession(session: SessionInfo, title: String)
     fun deleteSession(session: SessionInfo)
 
-    /** Opens the "Claude Changes" tab. */
+    /** Opens the "Agent Changes" tab. */
     fun openReview()
 
     /** Scrolls the chat to a command's card and opens it. */

@@ -6,7 +6,7 @@ import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
 import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  * servers) and keeps no session: Claude only answers with text, which the plugin applies.
  */
 object InlineEditRunner {
-    private const val EDIT_FAILED = "Claude couldn't make the edit"
+    private const val EDIT_FAILED = "The agent couldn't make the edit"
 
     /** Claude's reply text. Blocks until it arrives; [indicator]'s cancel stops the CLI. Throws IOException on failure. */
     fun run(
@@ -27,9 +27,9 @@ object InlineEditRunner {
         failure: String = EDIT_FAILED,
     ): String {
         val executable = ClaudeCli.findExecutable()
-            ?: throw IOException("Could not find the claude CLI. Set its path in Settings → Tools → Claude Chat.")
+            ?: throw IOException("Could not find the claude CLI. Set its path in Settings → Tools → Agent Chat Suite.")
         val commandLine = commandLine(executable, workDir, model)
-        InstructionFiles.apply(commandLine, workDir, ClaudeChatSettings.options.instructionFiles, null)
+        InstructionFiles.apply(commandLine, workDir, AgentChatSettings.options.instructionFiles, null)
         val process = commandLine.createProcess()
         try {
             process.outputStream.use { it.write(prompt.toByteArray(StandardCharsets.UTF_8)) }

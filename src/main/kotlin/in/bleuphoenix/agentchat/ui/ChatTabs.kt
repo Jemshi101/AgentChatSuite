@@ -104,18 +104,18 @@ class ChatTabs(private val project: Project) : Disposable {
         }
     }
 
-    /** Whether the user can see [tab]: Android Studio focused on this project, the Claude window open, the tab selected. */
+    /** Whether the user can see [tab]: Android Studio focused on this project, the Agent Chat window open, the tab selected. */
     private fun isWatched(tab: ChatTab): Boolean {
         if (!ApplicationManager.getApplication().isActive || selected != tab) return false
         if (IdeFocusManager.getGlobalInstance().lastFocusedFrame?.project != project) return false
-        return ToolWindowManager.getInstance(project).getToolWindow(ClaudeChatToolWindowFactory.TOOL_WINDOW_ID)?.isVisible == true
+        return ToolWindowManager.getInstance(project).getToolWindow(AgentChatToolWindowFactory.TOOL_WINDOW_ID)?.isVisible == true
     }
 
-    /** Brings [tab] to the front: this project's window, the Claude window, then the tab. */
+    /** Brings [tab] to the front: this project's window, the Agent Chat window, then the tab. */
     private fun bringForward(tab: ChatTab) {
         if (tab !in tabs) return
         ProjectUtil.focusProjectWindow(project, true)
-        val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(ClaudeChatToolWindowFactory.TOOL_WINDOW_ID)
+        val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(AgentChatToolWindowFactory.TOOL_WINDOW_ID)
         if (toolWindow == null) select(tab) else toolWindow.activate { select(tab) }
     }
 
@@ -126,7 +126,7 @@ class ChatTabs(private val project: Project) : Disposable {
 
     private fun confirmClose(tab: ChatTab): Boolean = Messages.showOkCancelDialog(
         project,
-        "Claude is still working in \"${tab.title}\". Close the chat and stop it?",
+        "The agent is still working in \"${tab.title}\". Close the chat and stop it?",
         "Close Chat",
         "Close",
         Messages.getCancelButton(),

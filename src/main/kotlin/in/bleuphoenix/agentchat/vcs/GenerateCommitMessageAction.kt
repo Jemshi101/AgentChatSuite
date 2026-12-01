@@ -22,7 +22,7 @@ import com.intellij.openapi.vcs.changes.ChangeListManager
 import com.intellij.openapi.vcs.changes.ContentRevision
 import com.intellij.openapi.vfs.VfsUtilCore
 import `in`.bleuphoenix.agentchat.edit.InlineEditRunner
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 
@@ -53,7 +53,7 @@ class GenerateCommitMessageAction : DumbAwareAction() {
             ?: ChangeListManager.getInstance(project).defaultChangeList.changes.toList()
         val unversioned = workflow?.getIncludedUnversionedFiles().orEmpty()
         if (changes.isEmpty() && unversioned.isEmpty()) {
-            notify(project, "Tick the changes to commit first; Claude writes the message from them.", NotificationType.INFORMATION)
+            notify(project, "Tick the changes to commit first; the agent writes the message from them.", NotificationType.INFORMATION)
             return
         }
         val draft = workflow?.commitMessageUi?.text ?: e.getData(VcsDataKeys.COMMIT_MESSAGE_DOCUMENT)?.text
@@ -63,7 +63,7 @@ class GenerateCommitMessageAction : DumbAwareAction() {
     private fun generate(project: Project, control: CommitMessageI, changes: List<Change>, unversioned: List<FilePath>, draft: String?) {
         val base = project.basePath ?: System.getProperty("user.home")
         running += project
-        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Claude is writing a commit message", true) {
+        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "The agent is writing a commit message", true) {
             private var message: String? = null
 
             override fun run(indicator: ProgressIndicator) {
@@ -71,9 +71,9 @@ class GenerateCommitMessageAction : DumbAwareAction() {
                 val files = changes.mapNotNull { fileChange(base, it) } + unversioned.map { newFile(base, it) }
                 val prompt = CommitMessagePrompt.build(files, draft, recentSubjects(base))
                 LOG.info("Commit message for ${files.size} files (${prompt.length} chars)")
-                val reply = InlineEditRunner.run(base, prompt, ClaudeChatSettings.options.model, indicator, "Claude couldn't write a commit message")
+                val reply = InlineEditRunner.run(base, prompt, AgentChatSettings.options.model, indicator, "The agent couldn't write a commit message")
                 message = CommitMessagePrompt.clean(reply).takeIf { it.isNotEmpty() }
-                    ?: throw java.io.IOException("Claude didn't write a commit message.")
+                    ?: throw java.io.IOException("The agent didn't write a commit message.")
             }
 
             override fun onSuccess() {

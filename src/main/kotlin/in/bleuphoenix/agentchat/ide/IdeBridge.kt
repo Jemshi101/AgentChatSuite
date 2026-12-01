@@ -152,11 +152,11 @@ class IdeBridge(private val project: Project) {
         DiffManager.getInstance().showDiff(
             project,
             SimpleDiffRequest(
-                "Claude: ${file.name}",
+                "Agent: ${file.name}",
                 contents.create(project, before, type),
                 contents.create(project, after, type),
                 "Before",
-                "After Claude's change",
+                "After the agent's change",
             ),
         )
     }
@@ -176,7 +176,7 @@ class IdeBridge(private val project: Project) {
                 onNoEditor()
                 return@invokeLater
             }
-            WriteCommandAction.runWriteCommandAction(project, "Insert Code from Claude", null, {
+            WriteCommandAction.runWriteCommandAction(project, "Insert Code from Agent", null, {
                 val caret = editor.caretModel.primaryCaret
                 val start = if (caret.hasSelection()) caret.selectionStart else caret.offset
                 val end = if (caret.hasSelection()) caret.selectionEnd else caret.offset

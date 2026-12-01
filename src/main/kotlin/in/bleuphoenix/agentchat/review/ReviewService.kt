@@ -23,7 +23,7 @@ import com.intellij.openapi.vfs.VirtualFile
 import java.io.File
 
 /**
- * Tracks the files Claude changes so they can be reviewed hunk by hunk in the "Claude Changes" tab: accepting a hunk
+ * Tracks the files Claude changes so they can be reviewed hunk by hunk in the "Agent Changes" tab: accepting a hunk
  * folds it into the file's baseline, rejecting it puts the baseline's lines back into the document (undoable).
  *
  * Baselines come from the CLI's tool results (`originalFile`, see docs/PROTOCOL.md), so they're exact even though the
@@ -136,7 +136,7 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
     override fun rejectHunk(file: FileReview, hunk: Hunk) = later {
         val document = documents[file.path] ?: return@later LOG.warn("Reject ignored: ${file.name} isn't open for review")
         val hunk = fresh(file, hunk, document.text) ?: return@later
-        setText(document, ReviewText.reject(document.text, hunk), "Reject Claude's Change")
+        setText(document, ReviewText.reject(document.text, hunk), "Reject Agent's Change")
         if (file.fromChat) rejected += file.path
         dropIfDone(file)
     }
@@ -155,7 +155,7 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
                 // Undoing a new file means removing it.
                 document?.let { FileDocumentManager.getInstance().getFile(it) }?.let { delete(it) }
             } else if (document != null) {
-                setText(document, file.baseline, "Reject Claude's Changes")
+                setText(document, file.baseline, "Reject Agent's Changes")
             }
             if (file.fromChat) rejected += file.path
             drop(file)
@@ -192,7 +192,7 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
         val review = state.find(path) ?: return
         val document = FileDocumentManager.getInstance().getDocument(file) ?: return
         if (documents.put(path, document) == null) {
-            val disposable = Disposer.newDisposable(this, "Claude review: $path")
+            val disposable = Disposer.newDisposable(this, "Agent review: $path")
             listeners[path] = disposable
             document.addDocumentListener(object : DocumentListener {
                 override fun documentChanged(event: DocumentEvent) {

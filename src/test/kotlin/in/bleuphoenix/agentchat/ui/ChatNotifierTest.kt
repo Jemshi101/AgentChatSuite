@@ -1,7 +1,7 @@
 package `in`.bleuphoenix.agentchat.ui
 
 import com.google.gson.JsonParser
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,24 +10,24 @@ import org.junit.Test
 class ChatNotifierTest {
 
     private fun permission(tool: String, input: String) = PermissionItem(
-        "k1", "r1", tool, "Allow Claude to use $tool?", "detail", null,
+        "k1", "r1", tool, "Allow the agent to use $tool?", "detail", null,
         JsonParser.parseString(input).asJsonObject, emptyList(), reviewable = false,
     )
 
     @Test
-    fun `permission alerts say what Claude wants`() {
+    fun `permission alerts say what the agent wants`() {
         assertEquals(
-            ChatAlert(ChatAlert.Kind.NEEDS_YOU, "Claude wants to run a command", "./gradlew test", "k1"),
+            ChatAlert(ChatAlert.Kind.NEEDS_YOU, "The agent wants to run a command", "./gradlew test", "k1"),
             ChatAlert.permission(permission("Bash", """{"command":"./gradlew test\necho done"}""")),
         )
         assertEquals("Main.kt", ChatAlert.permission(permission("Edit", """{"file_path":"/src/app/Main.kt"}""")).body)
         assertEquals("Main.kt", ChatAlert.permission(permission("Write", """{"file_path":"C:\\src\\Main.kt"}""")).body)
         ChatAlert.permission(permission("AskUserQuestion", """{"questions":[{"question":"Which flavor?","options":[]}]}""")).let {
-            assertEquals("Claude has a question", it.title)
+            assertEquals("The agent has a question", it.title)
             assertEquals("Which flavor?", it.body)
         }
         ChatAlert.permission(permission("WebFetch", "{}")).let {
-            assertEquals("Claude wants to use WebFetch", it.title)
+            assertEquals("The agent wants to use WebFetch", it.title)
             assertEquals("detail", it.body)
         }
     }
@@ -41,7 +41,7 @@ class ChatNotifierTest {
     }
 
     private fun options(onlyAway: Boolean = true, finished: Boolean = true, needsYou: Boolean = true) =
-        ClaudeChatSettings.Options().apply {
+        AgentChatSettings.Options().apply {
             notifyOnlyWhenAway = onlyAway
             notifyFinished = finished
             notifyNeedsYou = needsYou

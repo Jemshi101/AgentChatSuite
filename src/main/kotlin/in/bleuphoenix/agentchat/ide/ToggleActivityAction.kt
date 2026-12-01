@@ -3,7 +3,7 @@ package `in`.bleuphoenix.agentchat.ide
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
-import `in`.bleuphoenix.agentchat.ui.ClaudeChatToolWindowFactory
+import `in`.bleuphoenix.agentchat.ui.AgentChatToolWindowFactory
 
 /**
  * Opens or closes the activity strip above the chat's message box (tasks, background work, changed files and
@@ -19,6 +19,6 @@ class ToggleActivityAction : DumbAwareAction() {
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        ClaudeChatToolWindowFactory.toggleActivity(project)
+        AgentChatToolWindowFactory.toggleActivity(project)
     }
 }

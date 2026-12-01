@@ -5,13 +5,13 @@ import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.editor.Editor
 import com.intellij.openapi.project.DumbAwareAction
-import `in`.bleuphoenix.agentchat.ui.ClaudeChatToolWindowFactory
+import `in`.bleuphoenix.agentchat.ui.AgentChatToolWindowFactory
 
 /** What a right-click action is about: lines of a file, a whole file, or a folder, as the chat attaches it. */
-data class ClaudeTarget(val path: String, val isDirectory: Boolean = false, val lines: IntRange? = null)
+data class AgentTarget(val path: String, val isDirectory: Boolean = false, val lines: IntRange? = null)
 
-/** The requests in the Claude right-click menu, each phrased for what it's about (see [prompt]). */
-enum class ClaudeTask(val template: String) {
+/** The requests in the Agent Chat right-click menu, each phrased for what it's about (see [prompt]). */
+enum class AgentTask(val template: String) {
     Explain(
         "Explain {subject}: what it does, how it fits into the project, and anything surprising or easy to get " +
             "wrong. Don't change any files.",
@@ -30,7 +30,7 @@ enum class ClaudeTask(val template: String) {
     );
 
     /** The request for [targets]: the selected code, this file, these files, or the code in a folder. */
-    fun prompt(targets: List<ClaudeTarget>): String {
+    fun prompt(targets: List<AgentTarget>): String {
         val subject = when {
             targets.any { it.isDirectory } -> if (targets.size == 1) "the code in this folder" else "the code in these folders and files"
             targets.size > 1 -> "these files"
@@ -45,46 +45,46 @@ enum class ClaudeTask(val template: String) {
          * What the event is about: the editor's selected lines or its file, or the files and folders selected in the
          * project tree.
          */
-        fun targets(e: AnActionEvent): List<ClaudeTarget> {
+        fun targets(e: AnActionEvent): List<AgentTarget> {
             val project = e.project ?: return emptyList()
             val ide = IdeBridge(project)
             val editor = e.getData(CommonDataKeys.EDITOR)
             if (editor != null) {
-                AskClaudeAboutSelectionAction.selectedLines(e)?.let { (path, lines) -> return listOf(ClaudeTarget(path, lines = lines)) }
+                AskAgentAboutSelectionAction.selectedLines(e)?.let { (path, lines) -> return listOf(AgentTarget(path, lines = lines)) }
                 val file = editor.virtualFile ?: return emptyList()
-                return listOf(ClaudeTarget(ide.displayPath(file)))
+                return listOf(AgentTarget(ide.displayPath(file)))
             }
             val files = e.getData(CommonDataKeys.VIRTUAL_FILE_ARRAY) ?: return emptyList()
-            return files.filter { it.isInLocalFileSystem }.map { ClaudeTarget(ide.displayPath(it), it.isDirectory) }
+            return files.filter { it.isInLocalFileSystem }.map { AgentTarget(ide.displayPath(it), it.isDirectory) }
         }
     }
 }
 
-/** Sends one of [ClaudeTask]'s requests about the selection, file or folder to the selected chat. */
-abstract class ClaudeTaskAction(private val task: ClaudeTask) : DumbAwareAction() {
+/** Sends one of [AgentTask]'s requests about the selection, file or folder to the selected chat. */
+abstract class AgentTaskAction(private val task: AgentTask) : DumbAwareAction() {
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        e.presentation.isEnabledAndVisible = e.project != null && ClaudeTask.targets(e).isNotEmpty()
+        e.presentation.isEnabledAndVisible = e.project != null && AgentTask.targets(e).isNotEmpty()
     }
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        val targets = ClaudeTask.targets(e).takeIf { it.isNotEmpty() } ?: return
-        ClaudeChatToolWindowFactory.withChat(project) { chat ->
+        val targets = AgentTask.targets(e).takeIf { it.isNotEmpty() } ?: return
+        AgentChatToolWindowFactory.withChat(project) { chat ->
             chat.ask(task.prompt(targets), targets.map { chat.newFileAttachment(it.path, it.isDirectory, it.lines) })
         }
     }
 }
 
-class ExplainWithClaudeAction : ClaudeTaskAction(ClaudeTask.Explain)
+class ExplainWithAgentAction : AgentTaskAction(AgentTask.Explain)
 
-class FindBugsWithClaudeAction : ClaudeTaskAction(ClaudeTask.FindBugs)
+class FindBugsWithAgentAction : AgentTaskAction(AgentTask.FindBugs)
 
-class RefactorWithClaudeAction : ClaudeTaskAction(ClaudeTask.Refactor)
+class RefactorWithAgentAction : AgentTaskAction(AgentTask.Refactor)
 
-class WriteTestsWithClaudeAction : ClaudeTaskAction(ClaudeTask.WriteTests)
+class WriteTestsWithAgentAction : AgentTaskAction(AgentTask.WriteTests)
 
 /**
  * Starts a chat with the selected files or folders (or the editor's selection) already attached, ready for a
@@ -95,13 +95,13 @@ class NewChatAboutThisAction : DumbAwareAction() {
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
     override fun update(e: AnActionEvent) {
-        e.presentation.isEnabledAndVisible = e.project != null && ClaudeTask.targets(e).isNotEmpty()
+        e.presentation.isEnabledAndVisible = e.project != null && AgentTask.targets(e).isNotEmpty()
     }
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        val targets = ClaudeTask.targets(e).takeIf { it.isNotEmpty() } ?: return
-        ClaudeChatToolWindowFactory.withChat(project, newChat = true) { chat ->
+        val targets = AgentTask.targets(e).takeIf { it.isNotEmpty() } ?: return
+        AgentChatToolWindowFactory.withChat(project, newChat = true) { chat ->
             targets.forEach { chat.attachFile(it.path, it.lines, it.isDirectory) }
             chat.focusInput()
         }
@@ -132,7 +132,7 @@ object ConsoleOutput {
 }
 
 /**
- * In the Run/Debug console or Logcat: sends its output to the chat, asking Claude to explain it and fix what it
+ * In the Run/Debug console or Logcat: sends its output to the chat, asking the agent to explain it and fix what it
  * shows ([explain]), or only attaches it so the user can ask their own question.
  */
 abstract class ConsoleOutputAction(private val source: String, private val explain: Boolean) : DumbAwareAction() {
@@ -147,7 +147,7 @@ abstract class ConsoleOutputAction(private val source: String, private val expla
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
         val text = e.getData(CommonDataKeys.EDITOR)?.let(ConsoleOutput::of) ?: return
-        ClaudeChatToolWindowFactory.withChat(project) { chat ->
+        AgentChatToolWindowFactory.withChat(project) { chat ->
             if (explain) chat.ask(ConsoleOutput.EXPLAIN_PROMPT, listOf(chat.newTextAttachment(source, text)))
             else chat.attachText(source, text)
         }

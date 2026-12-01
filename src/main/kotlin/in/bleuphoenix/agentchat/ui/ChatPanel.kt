@@ -37,7 +37,7 @@ import `in`.bleuphoenix.agentchat.plan.PlanService
 import `in`.bleuphoenix.agentchat.review.Checkpoints
 import `in`.bleuphoenix.agentchat.review.FileReview
 import `in`.bleuphoenix.agentchat.review.ReviewService
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import `in`.bleuphoenix.agentchat.ui.compose.ChatActions
 import `in`.bleuphoenix.agentchat.ui.compose.ChatScreen
 import `in`.bleuphoenix.agentchat.ui.compose.ProvideModernMarkdown
@@ -48,7 +48,7 @@ import `in`.bleuphoenix.agentchat.ui.compose.filesLabel
 import org.jetbrains.annotations.VisibleForTesting
 import com.intellij.openapi.options.ShowSettingsUtil
 import `in`.bleuphoenix.agentchat.settings.McpServersConfigurable
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatConfigurable
+import `in`.bleuphoenix.agentchat.settings.AgentChatConfigurable
 import `in`.bleuphoenix.agentchat.voice.VoiceController
 import org.jetbrains.jewel.bridge.JewelComposePanel
 import org.jetbrains.jewel.intui.markdown.bridge.ProvideMarkdownStyling
@@ -96,7 +96,7 @@ class ChatPanel(
     private var currentTurn: UserItem? = null
 
     // Things Claude should know with the next message (e.g. files restored to a checkpoint).
-    private val notesForClaude = mutableListOf<String>()
+    private val notesForAgent = mutableListOf<String>()
 
     /** Debug mode's log file for code that runs on this computer, one per chat; Claude deletes it once it's fixed. */
     private val debugLogFile = File(workDir, ".claude/debug-${UUID.randomUUID().toString().take(6)}.log").path
@@ -156,7 +156,7 @@ class ChatPanel(
                 reducer.endTurn()
                 if (exitCode != 0) {
                     val details = stderr.trim().takeIf { it.isNotEmpty() }?.let { ":\n$it" }.orEmpty()
-                    reducer.addNotice("Claude exited with code $exitCode$details", isError = true)
+                    reducer.addNotice("The agent exited with code $exitCode$details", isError = true)
                 }
                 sendNextQueued()
             }
@@ -183,17 +183,17 @@ class ChatPanel(
 
         // Start in the configured mode; the session isn't running yet, so this only sets its launch flag.
         val defaultMode = PermissionMode.fromCli(
-            ClaudeChatSettings.options.permissionMode ?: ClaudeChatSettings.DEFAULT_PERMISSION_MODE,
+            AgentChatSettings.options.permissionMode ?: AgentChatSettings.DEFAULT_PERMISSION_MODE,
         )
         state.mode = defaultMode
         session.setPermissionMode(defaultMode.cliId)
-        state.model = ClaudeChatSettings.options.model
-        state.effort = ClaudeChatSettings.options.effort
-        ChatAppearance.fontPercent = ClaudeChatSettings.options.chatFontPercent
+        state.model = AgentChatSettings.options.model
+        state.effort = AgentChatSettings.options.effort
+        ChatAppearance.fontPercent = AgentChatSettings.options.chatFontPercent
         loadCatalog()
         state.shortcutTips = shortcutTips()
         background {
-            val files = InstructionFiles.resolve(workDir, InstructionFiles.names(ClaudeChatSettings.options.instructionFiles))
+            val files = InstructionFiles.resolve(workDir, InstructionFiles.names(AgentChatSettings.options.instructionFiles))
             if (files.isNotEmpty()) onEdt { state.instructionsNote = "Instructions: ${files.joinToString { it.name }} (instead of CLAUDE.md)" }
         }
 
@@ -391,8 +391,8 @@ class ChatPanel(
         }
         // Rejected or restored changes are mentioned so Claude doesn't assume the files still hold what it wrote.
         val withContext = ContextMessage.build(text, attachments, context.activeFileForMessage())
-        val notes = listOfNotNull(reviews.takeRejectionNote(), modeNote()) + notesForClaude
-        notesForClaude.clear()
+        val notes = listOfNotNull(reviews.takeRejectionNote(), modeNote()) + notesForAgent
+        notesForAgent.clear()
         val message = (notes + withContext).joinToString("\n\n")
         val images = attachments.filterIsInstance<ImageAttachment>().map { it.mediaType to it.base64 }
         // Send after open editors are saved, so Claude reads the user's latest edits.
@@ -458,7 +458,7 @@ class ChatPanel(
         state.focusRequests++
     }
 
-    override fun newChat() = ClaudeChatToolWindowFactory.withChat(project, newChat = true) { it.focusInput() }
+    override fun newChat() = AgentChatToolWindowFactory.withChat(project, newChat = true) { it.focusInput() }
 
     // ---- Voice input ----------------------------------------------------------------------------------------------
 
@@ -468,7 +468,7 @@ class ChatPanel(
 
     override fun cancelVoice() = voice.cancel()
 
-    override fun openVoiceSettings() = ShowSettingsUtil.getInstance().showSettingsDialog(project, ClaudeChatConfigurable::class.java)
+    override fun openVoiceSettings() = ShowSettingsUtil.getInstance().showSettingsDialog(project, AgentChatConfigurable::class.java)
 
     // ---- Message actions ------------------------------------------------------------------------------------------
 
@@ -504,7 +504,7 @@ class ChatPanel(
 
     private fun canRewrite(item: UserItem): Boolean {
         if (state.busy) {
-            reducer.addNotice("Wait for Claude to finish, or stop it, first.", isError = false)
+            reducer.addNotice("Wait for the agent to finish, or stop it, first.", isError = false)
             return false
         }
         return item in state.items
@@ -536,7 +536,7 @@ class ChatPanel(
             val names = files.keys.joinToString("\n") { "  " + it.removePrefix("${project.basePath}/") }
             val answer = Messages.showYesNoCancelDialog(
                 project,
-                "Claude changed these files after this message. Undo those changes too?\n\n$names",
+                "The agent changed these files after this message. Undo those changes too?\n\n$names",
                 "Replace Message",
                 "Undo Changes",
                 "Keep Changes",
@@ -629,7 +629,7 @@ class ChatPanel(
 
     override fun restoreCheckpoint(item: UserItem) {
         if (state.busy) {
-            reducer.addNotice("Wait for Claude to finish, or stop it, before restoring a checkpoint.", isError = false)
+            reducer.addNotice("Wait for the agent to finish, or stop it, before restoring a checkpoint.", isError = false)
             return
         }
         val files = checkpoints.restoreTo(item.key)
@@ -652,7 +652,7 @@ class ChatPanel(
                 updateRestorable()
                 val label = filesLabel(files.size)
                 reducer.addNotice("Restored $label to before \u201c${item.text.lineSequence().first().take(60)}\u201d.", isError = false)
-                notesForClaude += "(From the IDE: the user restored $label to how they were before their message " +
+                notesForAgent += "(From the IDE: the user restored $label to how they were before their message " +
                     "\u201c${item.text.take(200)}\u201d, undoing your later changes to: " +
                     files.keys.joinToString(", ") { it.removePrefix("${project.basePath}/") } +
                     ". Read them again before editing them.)"
@@ -889,7 +889,7 @@ class ChatPanel(
      * [ReadOnlyCommands]). Returns whether [event] was such a request.
      */
     private fun approveReadOnly(event: JsonObject): Boolean {
-        if (!ClaudeChatSettings.options.autoApproveReads || event.get("type")?.asString != "control_request") return false
+        if (!AgentChatSettings.options.autoApproveReads || event.get("type")?.asString != "control_request") return false
         val request = event.getAsJsonObject("request") ?: return false
         if (request.get("subtype")?.asString != "can_use_tool") return false
         val tool = request.get("tool_name")?.asString ?: return false
@@ -933,14 +933,14 @@ class ChatPanel(
     override fun selectModel(value: String) {
         state.model = value.takeUnless { it == CliCatalog.DEFAULT }
         // Like Cursor, the choice sticks: new chats start with it.
-        ClaudeChatSettings.options.model = state.model
+        AgentChatSettings.options.model = state.model
         toCli { session.setModel(value) }
     }
 
     override fun selectEffort(level: String?) {
         state.effort = level
         // Sticks like the model: new chats start with it.
-        ClaudeChatSettings.options.effort = level
+        AgentChatSettings.options.effort = level
         toCli { session.setEffort(level) }
     }
 
@@ -1054,7 +1054,7 @@ class ChatPanel(
         state.scrollTo = item.key
     }
 
-    /** Opens or closes the activity strip (Claude Chat: Toggle Activity). */
+    /** Opens or closes the activity strip (Agent Chat: Toggle Activity). */
     fun toggleActivity() {
         state.activityExpanded = !state.activityExpanded
     }
@@ -1150,11 +1150,11 @@ class ChatPanel(
         val LOG = logger<ChatPanel>()
         const val STREAM_FLUSH_MS = 50
         val READ_TOOLS = setOf("Read", "Glob", "Grep", "LS", "NotebookRead")
-        const val DEV_AUTO_PROMPT = "claudechat.dev.autoPrompt"
-        const val DEV_AUTO_MODE = "claudechat.dev.autoMode"
-        const val DEV_AUTO_ATTACH = "claudechat.dev.autoAttach"
-        const val DEV_AUTO_RESUME = "claudechat.dev.autoResume"
-        const val DEV_AUTO_STEPS = "claudechat.dev.autoSteps"
+        const val DEV_AUTO_PROMPT = "agentchat.dev.autoPrompt"
+        const val DEV_AUTO_MODE = "agentchat.dev.autoMode"
+        const val DEV_AUTO_ATTACH = "agentchat.dev.autoAttach"
+        const val DEV_AUTO_RESUME = "agentchat.dev.autoResume"
+        const val DEV_AUTO_STEPS = "agentchat.dev.autoSteps"
         val devAutoPromptSent = java.util.concurrent.atomic.AtomicBoolean(false)
         val FILE_EDITING_TOOLS = setOf("Edit", "MultiEdit", "Write", "NotebookEdit")
         val MODEL_COMMAND = Regex("""/model\s+(\S+)""")

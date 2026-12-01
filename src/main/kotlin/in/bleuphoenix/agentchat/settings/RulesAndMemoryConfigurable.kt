@@ -106,7 +106,7 @@ class RulesAndMemoryConfigurable internal constructor(private val project: Proje
 
     internal fun reload() {
         val selected = table.selectedObject?.file
-        val instructions = workDir?.let { InstructionFiles.resolve(it, InstructionFiles.names(ClaudeChatSettings.options.instructionFiles)) }.orEmpty()
+        val instructions = workDir?.let { InstructionFiles.resolve(it, InstructionFiles.names(AgentChatSettings.options.instructionFiles)) }.orEmpty()
         model.items = workDir?.let { RulesAndMemory.list(it, instructions, configDir) }.orEmpty()
         model.items.indexOfFirst { it.file == selected }.takeIf { it >= 0 }?.let { table.selectionModel.setSelectionInterval(it, it) }
     }

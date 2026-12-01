@@ -437,7 +437,7 @@ class ChatEventReducer(
             key = state.newKey(),
             requestId = requestId,
             toolName = toolName,
-            title = "Allow Claude to use ${request.str("display_name") ?: toolName}?",
+            title = "Allow the agent to use ${request.str("display_name") ?: toolName}?",
             detail = request.str("description") ?: toolSummary(input),
             // Why the CLI asked (e.g. no matching rule, path outside the project): explains repeat prompts.
             reason = request.str("decision_reason_type"),
@@ -499,7 +499,7 @@ class ChatEventReducer(
         if (turnLimit) {
             val turns = result.get("num_turns")?.takeIf { it.isJsonPrimitive }?.asString
             addNotice(
-                "Claude stopped after ${turns?.let { "$it steps" } ?: "the most steps allowed"}, the turn limit in Settings. " +
+                "The agent stopped after ${turns?.let { "$it steps" } ?: "the most steps allowed"}, the turn limit in Settings. " +
                     "Send a message, such as \"continue\", to let it go on.",
                 isError = false,
             )

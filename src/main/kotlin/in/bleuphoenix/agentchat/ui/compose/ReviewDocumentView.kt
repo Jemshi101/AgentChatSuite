@@ -107,7 +107,7 @@ private fun NothingToReview() {
         CheckGlyph(colors.success)
         Text("No changes to review", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
         Text(
-            "Files Claude changes show up here, to accept or reject change by change.",
+            "Files the agent changes show up here, to accept or reject change by change.",
             color = colors.muted,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 4.dp),

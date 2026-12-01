@@ -96,9 +96,19 @@ ring (when usage is reported), keymap bridging.
    workflow on top (review, plans, modes, checkpoints, Edit with…, Logcat actions, per-agent settings).
 4. Antigravity's ACP docs mention a different launch for Android Studio; check which applies to a JetBrains plugin.
 
-## Not yet renamed (phase 1)
+## Still named for Claude
 
-The Kotlin package is now `in.bleuphoenix.agentchat`, but class names still say Claude (`ClaudeChatSettings`,
-`ClaudeChatToolWindowFactory`, …), the optional descriptors are still `claudechat-*.xml`, the icons are still
-`claudeChat*.svg`, and much UI text says "Claude". Dev system properties (`claudechat.dev.*`,
-`claudechat.plansDir`) are unchanged too.
+Shared code is renamed: `AgentChatSettings`, `AgentChatConfigurable`, `AgentChatToolWindowFactory`,
+`FixWithAgentIntention`, `AgentTask`, the `*WithAgentAction` and `*AgentChangeAction` classes, the
+`agentchat-*.xml` descriptors, the `agentChat*.svg` icons and the `agentchat.dev.*` / `agentchat.plansDir`
+properties. Generic UI text says "the agent".
+
+Left as Claude on purpose, because it is the Claude adapter and moves to `agent-claude`:
+
+- `ClaudeCli`, `ClaudeSession`, `ClaudeLogin`, `ClaudeSettingsFiles` / `ClaudeSettings`,
+  `ClaudeCodeSettingsConfigurable`, and the test fake `fake_claude.py`.
+- Text about Claude-only things: the Claude CLI path, sign-in, effort, compaction, `CLAUDE.md`, the Rules & Memory,
+  Commands and MCP pages (still backed by Claude Code's files).
+
+Many code comments still say "Claude" where they mean the agent; they are updated as each file moves behind
+`AgentEvent`.

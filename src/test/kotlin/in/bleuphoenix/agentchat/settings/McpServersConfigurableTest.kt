@@ -9,9 +9,9 @@ import java.io.File
 class McpServersConfigurableTest : BasePlatformTestCase() {
 
     fun `test the page lists the project's servers`() {
-        val saved = ClaudeChatSettings.options.cliPath
+        val saved = AgentChatSettings.options.cliPath
         // No claude, so the page doesn't run `claude mcp list` against the real config.
-        ClaudeChatSettings.options.cliPath = "/nonexistent/claude"
+        AgentChatSettings.options.cliPath = "/nonexistent/claude"
         File(project.basePath!!).mkdirs()
         File(project.basePath, ".mcp.json").writeText("""{"mcpServers": {"team-docs": {"type": "http", "url": "https://docs.example.com/mcp"}}}""")
         val configurable = McpServersConfigurable(project)
@@ -24,7 +24,7 @@ class McpServersConfigurableTest : BasePlatformTestCase() {
         } finally {
             configurable.disposeUIResources()
             File(project.basePath, ".mcp.json").delete()
-            ClaudeChatSettings.options.cliPath = saved
+            AgentChatSettings.options.cliPath = saved
         }
     }
 }

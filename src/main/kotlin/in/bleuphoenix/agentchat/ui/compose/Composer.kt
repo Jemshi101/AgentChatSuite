@@ -144,7 +144,7 @@ fun Composer(state: ChatState, actions: ChatActions) {
             Box(Modifier.fillMaxWidth().padding(end = 4.dp)) {
                 if (state.input.text.isEmpty()) {
                     Text(
-                        if (state.busy) "Queue a message for when Claude finishes…" else "Ask Claude…  @ for files, / for commands",
+                        if (state.busy) "Queue a message for when the agent finishes…" else "Ask the agent…  @ for files, / for commands",
                         color = colors.muted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

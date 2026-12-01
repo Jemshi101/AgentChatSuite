@@ -28,7 +28,7 @@ class ClaudeLogin(
     /** [console]: sign in for Anthropic Console (API billing) rather than a Claude subscription. */
     fun start(console: Boolean) {
         val executable = ClaudeCli.findExecutable()
-            ?: throw IOException("Could not find the claude CLI. Install Claude Code, or set its path in Settings → Tools → Claude Chat.")
+            ?: throw IOException("Could not find the claude CLI. Install Claude Code, or set its path in Settings → Tools → Agent Chat Suite.")
         val args = listOfNotNull(executable, "auth", "login", "--console".takeIf { console })
         val started = cliCommand(args, workDir).withRedirectErrorStream(true).createProcess()
         process = started

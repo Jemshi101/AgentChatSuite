@@ -8,13 +8,13 @@ import com.intellij.ui.components.JBTextField
 import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 
 /** The settings page builds headless, shows the shortcuts, and saves a model typed into the model box. */
-class ClaudeChatConfigurableTest : BasePlatformTestCase() {
+class AgentChatConfigurableTest : BasePlatformTestCase() {
 
     fun `test a typed model is saved and Default clears it`() {
-        val saved = ClaudeChatSettings.options.model
-        val configurable = ClaudeChatConfigurable()
+        val saved = AgentChatSettings.options.model
+        val configurable = AgentChatConfigurable()
         try {
-            ClaudeChatSettings.options.model = null
+            AgentChatSettings.options.model = null
             val component = configurable.createComponent()!!
             configurable.reset()
             @Suppress("UNCHECKED_CAST")
@@ -25,11 +25,11 @@ class ClaudeChatConfigurableTest : BasePlatformTestCase() {
             model.selectedItem = "claude-opus-4-8"
             assertTrue(configurable.isModified)
             configurable.apply()
-            assertEquals("claude-opus-4-8", ClaudeChatSettings.options.model)
+            assertEquals("claude-opus-4-8", AgentChatSettings.options.model)
 
             model.selectedItem = "default"
             configurable.apply()
-            assertNull(ClaudeChatSettings.options.model)
+            assertNull(AgentChatSettings.options.model)
 
             // The empty path box shows the claude that would be used (or where this OS's installer puts it).
             val pathHint = UIUtil.findComponentsOfType(component, JBTextField::class.java).map { it.emptyText.text }
@@ -40,7 +40,7 @@ class ClaudeChatConfigurableTest : BasePlatformTestCase() {
             assertTrue(labels.toString(), labels.any { it.contains("Focus Agent Chat") })
         } finally {
             configurable.disposeUIResources()
-            ClaudeChatSettings.options.model = saved
+            AgentChatSettings.options.model = saved
         }
     }
 }

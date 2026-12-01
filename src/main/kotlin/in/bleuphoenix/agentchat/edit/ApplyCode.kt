@@ -20,7 +20,7 @@ import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
 import `in`.bleuphoenix.agentchat.ide.IdeBridge
 import `in`.bleuphoenix.agentchat.review.ReviewService
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.File
 import java.io.IOException
 
@@ -76,7 +76,7 @@ object ApplyCode {
         val ide = IdeBridge(project)
         if (path == null) {
             val file = FileEditorManager.getInstance(project).selectedTextEditor?.virtualFile
-            if (file == null) onError("Open the file to apply the code to, or ask Claude to make the change.")
+            if (file == null) onError("Open the file to apply the code to, or ask the agent to make the change.")
             else apply(project, file, ide.displayPath(file), code, language, onError)
             return
         }
@@ -96,7 +96,7 @@ object ApplyCode {
         if (answer != Messages.YES) return
         try {
             val target = File(absolute)
-            val file = WriteCommandAction.writeCommandAction(project).withName("Apply Code from Claude").compute<VirtualFile, IOException> {
+            val file = WriteCommandAction.writeCommandAction(project).withName("Apply Code from Agent").compute<VirtualFile, IOException> {
                 val parent = VfsUtil.createDirectories(target.parent)
                 parent.createChildData(this, target.name).also { VfsUtil.saveText(it, code.removeSuffix("\n") + "\n") }
             }
@@ -116,7 +116,7 @@ object ApplyCode {
         }
         val original = document.text
         if (original.length > MAX_FILE_CHARS) {
-            onError("$path is too large to apply code to here; ask Claude to make the change instead.")
+            onError("$path is too large to apply code to here; ask the agent to make the change instead.")
             return
         }
         OpenFileDescriptor(project, file).navigate(true)
@@ -128,20 +128,20 @@ object ApplyCode {
         val workDir = project.basePath ?: System.getProperty("user.home")
         val prompt = prompt(path, language, original, code)
         LOG.info("Applying code to ${file.name} (${original.length} + ${code.length} chars)")
-        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Claude is applying code to ${file.name}", true) {
+        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "The agent is applying code to ${file.name}", true) {
             private var updated: String? = null
 
             override fun run(indicator: ProgressIndicator) {
                 indicator.isIndeterminate = true
-                val reply = InlineEditRunner.run(workDir, prompt, ClaudeChatSettings.options.model, indicator, "Claude couldn't apply the code")
-                updated = parseReply(reply, original) ?: throw IOException("Claude didn't send back the updated file.")
+                val reply = InlineEditRunner.run(workDir, prompt, AgentChatSettings.options.model, indicator, "The agent couldn't apply the code")
+                updated = parseReply(reply, original) ?: throw IOException("The agent didn't send back the updated file.")
             }
 
             override fun onSuccess() {
                 val text = updated ?: return
                 when {
-                    document.text != original -> onError("${file.name} changed while Claude was working; the code wasn't applied.")
-                    text == original -> onError("Claude found nothing to change in ${file.name}; the code may already be there.")
+                    document.text != original -> onError("${file.name} changed while the agent was working; the code wasn't applied.")
+                    text == original -> onError("The agent found nothing to change in ${file.name}; the code may already be there.")
                     else -> replace(project, file, document, original, text, editor)
                 }
             }
@@ -163,7 +163,7 @@ object ApplyCode {
         editor: Editor?,
     ) {
         val (start, end, replacement) = changedRange(original, text)
-        WriteCommandAction.runWriteCommandAction(project, "Apply Code from Claude", null, {
+        WriteCommandAction.runWriteCommandAction(project, "Apply Code from Agent", null, {
             document.replaceString(start, end, replacement)
         })
         ReviewService.getInstance(project).recordEdit(file.path, original, fromChat = false)

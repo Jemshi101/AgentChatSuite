@@ -15,7 +15,7 @@ import com.google.gson.JsonParser
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.Effort
 import `in`.bleuphoenix.agentchat.ide.CodeProblem
-import `in`.bleuphoenix.agentchat.ide.FixWithClaudeIntention
+import `in`.bleuphoenix.agentchat.ide.FixWithAgentIntention
 import `in`.bleuphoenix.agentchat.cli.ModelOption
 import `in`.bleuphoenix.agentchat.cli.SlashCommand
 import `in`.bleuphoenix.agentchat.ide.FileMatch
@@ -120,7 +120,7 @@ class ListingScreenshotsTest {
         val reducer = ChatEventReducer(state)
         val path = "src/main/kotlin/weather/ForecastRepository.kt"
         reducer.addUserMessage(
-            FixWithClaudeIntention.prompt(path, listOf(CodeProblem(27, "Type mismatch: inferred type is Forecast? but Forecast was expected", true))),
+            FixWithAgentIntention.prompt(path, listOf(CodeProblem(27, "Type mismatch: inferred type is Forecast? but Forecast was expected", true))),
             listOf(FileAttachment("f1", path, lines = 27..27)),
         )
         tool(reducer, "f2", "Read", """{"file_path":"$path"}""")

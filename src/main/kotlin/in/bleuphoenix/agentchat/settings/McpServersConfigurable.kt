@@ -170,7 +170,7 @@ class McpServersConfigurable(private val project: Project) : Configurable {
         message.text = label
         ApplicationManager.getApplication().executeOnPooledThread {
             val exe = ClaudeCli.findExecutable()
-            val error = if (exe == null) "Couldn't find claude; set its path on the Claude Chat page." else work(exe)
+            val error = if (exe == null) "Couldn't find claude; set its path on the Agent Chat Suite page." else work(exe)
             onEdt {
                 busy = false
                 message.text = error?.let { "Failed: $it" }.orEmpty()

@@ -36,9 +36,9 @@ import com.intellij.util.io.HttpRequests
 import java.io.File
 
 /** Settings → Tools → Agent Chat Suite. */
-class ClaudeChatConfigurable : BoundConfigurable("Agent Chat Suite") {
+class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
 
-    private val options = ClaudeChatSettings.options
+    private val options = AgentChatSettings.options
     private lateinit var pathField: TextFieldWithBrowseButton
     private lateinit var testResult: JBLabel
     private lateinit var whisperField: TextFieldWithBrowseButton
@@ -97,7 +97,7 @@ class ClaudeChatConfigurable : BoundConfigurable("Agent Chat Suite") {
             row("Permission mode:") {
                 comboBox(PermissionMode.CHOICES, textListCellRenderer { it?.label })
                     .bindItem(
-                        { PermissionMode.fromCli(options.permissionMode ?: ClaudeChatSettings.DEFAULT_PERMISSION_MODE) },
+                        { PermissionMode.fromCli(options.permissionMode ?: AgentChatSettings.DEFAULT_PERMISSION_MODE) },
                         { options.permissionMode = it?.id },
                     )
                     .comment("Can still be changed per chat from the selector under the message box, or with Shift+Tab.")
@@ -127,7 +127,7 @@ class ClaudeChatConfigurable : BoundConfigurable("Agent Chat Suite") {
                     .columns(6)
                     .bindIntText({ options.maxTurns }, { options.maxTurns = it })
                     .comment(
-                        "The most steps Claude takes for one message (each reply, with the tools it runs) before it stops " +
+                        "The most steps the agent takes for one message (each reply, with the tools it runs) before it stops " +
                             "and waits for you. 0 for no limit.",
                     )
             }
@@ -143,7 +143,7 @@ class ClaudeChatConfigurable : BoundConfigurable("Agent Chat Suite") {
             row {
                 checkBox("Bold the key points in replies and plans")
                     .bindSelected({ options.emphasisInReplies }, { options.emphasisInReplies = it })
-                    .comment("Claude puts conclusions, files to change and risks in bold, so they're easy to skim.")
+                    .comment("The agent puts conclusions, files to change and risks in bold, so they're easy to skim.")
             }
             row {
                 checkBox("End plans with a to-do list")
@@ -153,7 +153,7 @@ class ClaudeChatConfigurable : BoundConfigurable("Agent Chat Suite") {
             row {
                 checkBox("Include a flow diagram in plans")
                     .bindSelected({ options.diagramsInPlans }, { options.diagramsInPlans = it })
-                    .comment("Claude adds a Mermaid flowchart to each plan; the Plan tab draws it.")
+                    .comment("The agent adds a Mermaid flowchart to each plan; the Plan tab draws it.")
             }
             row {
                 checkBox("Run read-only commands inside the project without asking")
@@ -167,7 +167,7 @@ class ClaudeChatConfigurable : BoundConfigurable("Agent Chat Suite") {
             row {
                 checkBox("Task list")
                     .bindSelected({ options.taskList }, { options.taskList = it })
-                    .comment("Lets Claude keep a to-do list for longer tasks, shown above the message box.")
+                    .comment("Lets the agent keep a to-do list for longer tasks, shown above the message box.")
             }
             row {
                 checkBox("Use Cursor's commands")
@@ -223,18 +223,18 @@ class ClaudeChatConfigurable : BoundConfigurable("Agent Chat Suite") {
         }
         group("Notifications") {
             row {
-                checkBox("When Claude finishes")
+                checkBox("When the agent finishes")
                     .bindSelected({ options.notifyFinished }, { options.notifyFinished = it })
                     .comment("Not for turns under ${ChatNotifier.MIN_SECONDS.toInt()} seconds, or when a queued message runs next.")
             }
             row {
-                checkBox("When Claude needs permission, asks a question, or has a plan ready")
+                checkBox("When the agent needs permission, asks a question, or has a plan ready")
                     .bindSelected({ options.notifyNeedsYou }, { options.notifyNeedsYou = it })
             }
             row {
                 checkBox("Only when I'm not looking at that chat")
                     .bindSelected({ options.notifyOnlyWhenAway }, { options.notifyOnlyWhenAway = it })
-                    .comment("Android Studio is in the background, the Claude window is closed, or another chat tab is open.")
+                    .comment("Android Studio is in the background, the Agent Chat window is closed, or another chat tab is open.")
             }
             row {
                 checkBox("Play a sound")

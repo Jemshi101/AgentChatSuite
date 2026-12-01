@@ -10,7 +10,7 @@ import com.intellij.openapi.components.service
 /** Application-wide plugin settings. Changes apply to chats started afterwards. */
 @Service(Service.Level.APP)
 @State(name = "AgentChatSettings", storages = [Storage("agentChat.xml")])
-class ClaudeChatSettings : SimplePersistentStateComponent<ClaudeChatSettings.Options>(Options()) {
+class AgentChatSettings : SimplePersistentStateComponent<AgentChatSettings.Options>(Options()) {
 
     /** A first install: new defaults apply, and nothing older needs carrying over later. */
     override fun noStateLoaded() {
@@ -115,6 +115,6 @@ class ClaudeChatSettings : SimplePersistentStateComponent<ClaudeChatSettings.Opt
         const val DEFAULT_PERMISSION_MODE = "manual"
         const val SETTINGS_VERSION = 2
 
-        val options: Options get() = service<ClaudeChatSettings>().state
+        val options: Options get() = service<AgentChatSettings>().state
     }
 }

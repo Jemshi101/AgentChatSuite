@@ -128,7 +128,7 @@ private fun UserBubble(item: UserItem, actions: ChatActions, busy: Boolean, last
     Column(Modifier.fillMaxWidth().hoverable(interaction), horizontalAlignment = Alignment.End) {
         UserBubbleBody(item, commands)
         if (item.sentWhileWorking) {
-            Text("Sent while Claude worked", style = smallStyle(), color = chatColors().muted, modifier = Modifier.padding(top = 3.dp, end = 4.dp))
+            Text("Sent while the agent worked", style = smallStyle(), color = chatColors().muted, modifier = Modifier.padding(top = 3.dp, end = 4.dp))
         }
         // Actions appear on hover; "Restore checkpoint" stays faintly visible, like Cursor's.
         Row(Modifier.padding(top = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -616,7 +616,7 @@ private fun CompactedDivider(item: CompactedItem) {
     val colors = chatColors()
     Tooltip({
         Text(
-            "Claude now works from a summary of the conversation above, which stays here for you to read." +
+            "The agent now works from a summary of the conversation above, which stays here for you to read." +
                 if (item.automatic) " Claude Code compacts on its own when a chat gets long; when is set in Settings." else "",
             modifier = Modifier.widthIn(max = 360.dp),
         )

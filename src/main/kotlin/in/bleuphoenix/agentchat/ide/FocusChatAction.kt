@@ -3,7 +3,7 @@ package `in`.bleuphoenix.agentchat.ide
 import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.project.DumbAwareAction
-import `in`.bleuphoenix.agentchat.ui.ClaudeChatToolWindowFactory
+import `in`.bleuphoenix.agentchat.ui.AgentChatToolWindowFactory
 
 /**
  * Cursor's Cmd+L: moves the caret to the chat's message box, adding the editor's selected lines to its context first.
@@ -19,11 +19,11 @@ class FocusChatAction : DumbAwareAction() {
 
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
-        val selection = AskClaudeAboutSelectionAction.selectedLines(e)
+        val selection = AskAgentAboutSelectionAction.selectedLines(e)
         if (selection != null) {
-            ClaudeChatToolWindowFactory.attachToChat(project, selection.first, selection.second)
+            AgentChatToolWindowFactory.attachToChat(project, selection.first, selection.second)
         } else {
-            ClaudeChatToolWindowFactory.focusChat(project)
+            AgentChatToolWindowFactory.focusChat(project)
         }
     }
 }

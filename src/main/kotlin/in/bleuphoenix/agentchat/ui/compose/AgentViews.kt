@@ -131,7 +131,7 @@ fun LongChatBar(usage: ContextUsage, actions: ChatActions, onClose: () -> Unit) 
             Tooltip({
                 Text(
                     "Every message sends the whole chat again. Compacting replaces it with a summary, which keeps " +
-                        "Claude focused and each message cheaper; a new chat starts clean.",
+                        "the agent focused and each message cheaper; a new chat starts clean.",
                     modifier = Modifier.widthIn(max = 360.dp),
                 )
             }) {

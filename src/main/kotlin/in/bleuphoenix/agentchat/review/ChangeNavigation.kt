@@ -99,7 +99,7 @@ private fun show(editor: Editor, target: ChangeNavigation.Target) {
         editor.caretModel.moveToLogicalPosition(LogicalPosition(line, 0))
         editor.scrollingModel.scrollToCaret(ScrollType.CENTER)
         val count = target.file.hunks.size
-        HintManager.getInstance().showInformationHint(editor, "Claude change ${target.index + 1} of $count")
+        HintManager.getInstance().showInformationHint(editor, "Agent change ${target.index + 1} of $count")
 }
 
 /**
@@ -127,13 +127,13 @@ abstract class ChangeDecisionAction(private val accept: Boolean) : AnAction(), D
     }
 }
 
-class AcceptClaudeChangeAction : ChangeDecisionAction(accept = true)
+class AcceptAgentChangeAction : ChangeDecisionAction(accept = true)
 
-class RejectClaudeChangeAction : ChangeDecisionAction(accept = false)
+class RejectAgentChangeAction : ChangeDecisionAction(accept = false)
 
-class NextClaudeChangeAction : ChangeNavigationAction(forward = true)
+class NextAgentChangeAction : ChangeNavigationAction(forward = true)
 
-class PreviousClaudeChangeAction : ChangeNavigationAction(forward = false)
+class PreviousAgentChangeAction : ChangeNavigationAction(forward = false)
 
 /**
  * F7 is also the debugger's Step Into, Cmd+Y Quick Definition and Cmd+N Generate: where the review actions apply (they

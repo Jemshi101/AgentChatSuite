@@ -5,7 +5,7 @@ import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.File
 import java.nio.file.Files
 
@@ -25,8 +25,8 @@ class ChatTabsTest : BasePlatformTestCase() {
             writeText("#!/bin/sh\nexec /usr/bin/python3 -I '${script.path}' \"$@\"\n")
             setExecutable(true)
         }
-        savedCliPath = ClaudeChatSettings.options.cliPath
-        ClaudeChatSettings.options.cliPath = launcher.path
+        savedCliPath = AgentChatSettings.options.cliPath
+        AgentChatSettings.options.cliPath = launcher.path
         File(project.basePath!!).mkdirs()
         tabs = ChatTabs(project)
         Disposer.register(testRootDisposable, tabs)
@@ -36,7 +36,7 @@ class ChatTabsTest : BasePlatformTestCase() {
     override fun tearDown() {
         try {
             TestDialogManager.setTestDialog(TestDialog.DEFAULT)
-            ClaudeChatSettings.options.cliPath = savedCliPath
+            AgentChatSettings.options.cliPath = savedCliPath
             dir.deleteRecursively()
         } finally {
             super.tearDown()

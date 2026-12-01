@@ -7,7 +7,7 @@ import com.google.gson.JsonNull
 import com.google.gson.JsonParser
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -74,11 +74,11 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
 
     /** `--model` value for this chat; null for the CLI default. */
     @Volatile
-    private var model: String? = ClaudeChatSettings.options.model
+    private var model: String? = AgentChatSettings.options.model
 
     /** `--effort` level for this chat; null for the CLI default. */
     @Volatile
-    private var effort: String? = ClaudeChatSettings.options.effort
+    private var effort: String? = AgentChatSettings.options.effort
 
     @Volatile
     private var disposed = false
@@ -263,9 +263,9 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
 
         val executable = ClaudeCli.findExecutable()
             ?: throw IOException(
-                "Could not find the claude CLI. Install Claude Code, or set its path in Settings → Tools → Claude Chat.",
+                "Could not find the claude CLI. Install Claude Code, or set its path in Settings → Tools → Agent Chat Suite.",
             )
-        val options = ClaudeChatSettings.options
+        val options = AgentChatSettings.options
         val prompt = listOfNotNull(
             ClaudeCli.EMPHASIS_PROMPT.takeIf { options.emphasisInReplies },
             ClaudeCli.PLAN_SUMMARY_PROMPT,
@@ -315,7 +315,7 @@ class ClaudeSession(private val workDir: String, private val listener: Listener)
         val init = runCatching { JsonParser.parseString(line).asJsonObject }.getOrNull() ?: return
         init.get("session_id")?.asString?.let { sessionId = it }
         val version = init.get("claude_code_version")?.takeIf { it.isJsonPrimitive }?.asString ?: return
-        val options = ClaudeChatSettings.options
+        val options = AgentChatSettings.options
         options.lastCliVersion = version
         if (learnTools) {
             val tools = init.getAsJsonArray("tools")?.mapNotNull { it.takeIf { it.isJsonPrimitive }?.asString } ?: return

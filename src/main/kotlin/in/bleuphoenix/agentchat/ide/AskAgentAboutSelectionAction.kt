@@ -4,10 +4,10 @@ import com.intellij.openapi.actionSystem.ActionUpdateThread
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.project.DumbAwareAction
-import `in`.bleuphoenix.agentchat.ui.ClaudeChatToolWindowFactory
+import `in`.bleuphoenix.agentchat.ui.AgentChatToolWindowFactory
 
-/** Editor context-menu action: adds the selected lines to the Claude chat's context, as a chip like `Main.kt:12-20`. */
-class AskClaudeAboutSelectionAction : DumbAwareAction() {
+/** Editor context-menu action: adds the selected lines to the agent chat's context, as a chip like `Main.kt:12-20`. */
+class AskAgentAboutSelectionAction : DumbAwareAction() {
 
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 
@@ -19,7 +19,7 @@ class AskClaudeAboutSelectionAction : DumbAwareAction() {
     override fun actionPerformed(e: AnActionEvent) {
         val project = e.project ?: return
         val (path, lines) = selectedLines(e) ?: return
-        ClaudeChatToolWindowFactory.attachToChat(project, path, lines)
+        AgentChatToolWindowFactory.attachToChat(project, path, lines)
     }
 
     companion object {

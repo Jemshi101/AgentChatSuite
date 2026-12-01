@@ -10,20 +10,20 @@ import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.project.DumbAware
 import com.intellij.openapi.project.Project
 import com.intellij.psi.PsiFile
-import `in`.bleuphoenix.agentchat.ui.ClaudeChatToolWindowFactory
+import `in`.bleuphoenix.agentchat.ui.AgentChatToolWindowFactory
 
 /** An error or warning the IDE shows, on [line] (1-based). */
 data class CodeProblem(val line: Int, val message: String, val isError: Boolean)
 
 /**
- * Alt+Enter → Fix with Claude on a line with an error or warning: sends the IDE's messages for that line to the chat,
- * with the lines attached, and asks Claude to fix the cause.
+ * Alt+Enter → Fix with Agent on a line with an error or warning: sends the IDE's messages for that line to the chat,
+ * with the lines attached, and asks the agent to fix the cause.
  */
-class FixWithClaudeIntention : IntentionAction, HighPriorityAction, DumbAware {
+class FixWithAgentIntention : IntentionAction, HighPriorityAction, DumbAware {
 
-    override fun getText() = "Fix with Claude"
+    override fun getText() = "Fix with Agent"
 
-    override fun getFamilyName() = "Fix with Claude"
+    override fun getFamilyName() = "Fix with Agent"
 
     override fun startInWriteAction() = false
 
@@ -39,7 +39,7 @@ class FixWithClaudeIntention : IntentionAction, HighPriorityAction, DumbAware {
         val problems = problemsAt(project, editor).takeIf { it.isNotEmpty() } ?: return
         val path = IdeBridge(project).displayPath(virtualFile)
         val lines = problems.minOf { it.line }..problems.maxOf { it.line }
-        ClaudeChatToolWindowFactory.withChat(project) { chat ->
+        AgentChatToolWindowFactory.withChat(project) { chat ->
             chat.ask(prompt(path, problems), listOf(chat.newFileAttachment(path, false, lines)))
         }
     }

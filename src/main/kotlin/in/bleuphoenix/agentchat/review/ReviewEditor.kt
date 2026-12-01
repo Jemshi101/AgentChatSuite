@@ -17,8 +17,8 @@ import org.jetbrains.jewel.bridge.JewelComposePanel
 import java.beans.PropertyChangeListener
 import javax.swing.JComponent
 
-/** The in-memory file behind the "Claude Changes" tab; it has no content of its own. */
-class ReviewVirtualFile : LightVirtualFile("Claude Changes") {
+/** The in-memory file behind the "Agent Changes" tab; it has no content of its own. */
+class ReviewVirtualFile : LightVirtualFile("Agent Changes") {
     init {
         isWritable = false
     }

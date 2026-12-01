@@ -12,7 +12,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.text.TextRange
 import `in`.bleuphoenix.agentchat.cli.SlashCommand
 import `in`.bleuphoenix.agentchat.review.ReviewService
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.File
 import java.nio.file.Files
 
@@ -36,7 +36,7 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
             writeText("#!/bin/sh\nexec /usr/bin/python3 -I '${script.path}' \"$@\"\n")
             setExecutable(true)
         }
-        val options = ClaudeChatSettings.options
+        val options = AgentChatSettings.options
         savedCliPath = options.cliPath
         savedModel = options.model
         savedEffort = options.effort
@@ -53,9 +53,9 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
 
     override fun tearDown() {
         try {
-            ClaudeChatSettings.options.cliPath = savedCliPath
-            ClaudeChatSettings.options.model = savedModel
-            ClaudeChatSettings.options.effort = savedEffort
+            AgentChatSettings.options.cliPath = savedCliPath
+            AgentChatSettings.options.model = savedModel
+            AgentChatSettings.options.effort = savedEffort
             dir.deleteRecursively()
         } finally {
             super.tearDown()
@@ -278,7 +278,7 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
 
         panel.selectModel("haiku")
         assertEquals("haiku", panel.state.model)
-        assertEquals("haiku", ClaudeChatSettings.options.model)
+        assertEquals("haiku", AgentChatSettings.options.model)
         waitFor { setModels() == listOf("haiku") }
 
         type("/model default")
@@ -290,7 +290,7 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
 
     fun `test effort is a launch flag, then switches live with apply_flag_settings`() {
         panel.selectEffort("high")
-        assertEquals("high", ClaudeChatSettings.options.effort)
+        assertEquals("high", AgentChatSettings.options.effort)
         type("hello")
         waitFor { !panel.state.busy && sentTexts().size == 1 }
         assertEquals("high", launches().last().after("--effort"))
@@ -305,7 +305,7 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
     }
 
     fun `test the user's system prompt text and turn limit reach the CLI`() {
-        val options = ClaudeChatSettings.options
+        val options = AgentChatSettings.options
         val saved = options.systemPromptAppend to options.maxTurns
         options.systemPromptAppend = "Answer in British English."
         options.maxTurns = 30

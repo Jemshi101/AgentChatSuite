@@ -27,7 +27,7 @@ import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
 import `in`.bleuphoenix.agentchat.ide.IdeBridge
 import `in`.bleuphoenix.agentchat.review.ReviewService
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.awt.BorderLayout
 import java.awt.Color
 import javax.swing.JPanel
@@ -65,7 +65,7 @@ class InlineEditAction : DumbAwareAction() {
         val popup = JBPopupFactory.getInstance().createComponentPopupBuilder(panel, field)
             .setRequestFocus(true)
             .setCancelOnClickOutside(true)
-            .setTitle("Edit with Claude")
+            .setTitle("Edit with Agent")
             .createPopup()
         field.addActionListener {
             val instruction = field.text.trim()
@@ -106,14 +106,14 @@ object InlineEdit {
         val workDir = project.basePath ?: System.getProperty("user.home")
         LOG.info("Inline edit in ${file.name} (${end - start} chars)")
 
-        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "Claude is editing ${file.name}", true) {
+        ProgressManager.getInstance().run(object : Task.Backgroundable(project, "The agent is editing ${file.name}", true) {
             private var replacement: String? = null
 
             override fun run(indicator: ProgressIndicator) {
                 indicator.isIndeterminate = true
-                val reply = InlineEditRunner.run(workDir, prompt, ClaudeChatSettings.options.model, indicator)
+                val reply = InlineEditRunner.run(workDir, prompt, AgentChatSettings.options.model, indicator)
                 val code = InlineEditPrompt.parseReply(reply, selected)
-                    ?: throw java.io.IOException("Claude didn't suggest a change.")
+                    ?: throw java.io.IOException("The agent didn't suggest a change.")
                 replacement = if (start == end) InlineEditPrompt.fitInsertion(code, before, start) else code
             }
 
@@ -121,11 +121,11 @@ object InlineEdit {
                 val text = replacement ?: return
                 // The user may have typed in the range while Claude worked; don't overwrite that.
                 if (!range.isValid || document.getText(range.textRange) != selected) {
-                    hint(editor, "The code changed while Claude was working; the edit wasn't applied.")
+                    hint(editor, "The code changed while the agent was working; the edit wasn't applied.")
                     return
                 }
                 val original = document.text
-                WriteCommandAction.runWriteCommandAction(project, "Edit with Claude", null, {
+                WriteCommandAction.runWriteCommandAction(project, "Edit with Agent", null, {
                     document.replaceString(range.startOffset, range.endOffset, text)
                 })
                 editor.caretModel.moveToOffset(range.startOffset)

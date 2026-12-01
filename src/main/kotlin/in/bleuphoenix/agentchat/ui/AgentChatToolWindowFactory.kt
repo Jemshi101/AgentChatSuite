@@ -18,8 +18,8 @@ import com.intellij.openapi.wm.ToolWindowFactory
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.ui.content.ContentFactory
 
-/** The Claude tool window: one content holding [ChatTabs], which draws its own tabs with close buttons. */
-class ClaudeChatToolWindowFactory : ToolWindowFactory, DumbAware {
+/** The Agent Chat tool window: one content holding [ChatTabs], which draws its own tabs with close buttons. */
+class AgentChatToolWindowFactory : ToolWindowFactory, DumbAware {
 
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val tabs = createTabs(project, toolWindow)
@@ -30,7 +30,7 @@ class ClaudeChatToolWindowFactory : ToolWindowFactory, DumbAware {
                 CloseOtherChatsAction(tabs),
                 Separator.getInstance(),
                 SettingsPageAction("Commands…", "View, add and edit your / commands", CommandsConfigurable::class.java),
-                SettingsPageAction("Rules & Memory…", "View and edit CLAUDE.md rules and Claude's memory for this project", RulesAndMemoryConfigurable::class.java),
+                SettingsPageAction("Rules & Memory…", "View and edit the agent's rules and memory for this project", RulesAndMemoryConfigurable::class.java),
             ),
         )
         tabs.add()
@@ -45,7 +45,7 @@ class ClaudeChatToolWindowFactory : ToolWindowFactory, DumbAware {
     }
 
     private class NewChatAction(private val tabs: ChatTabs) :
-        DumbAwareAction("New Chat", "Start a new Claude chat", AllIcons.General.Add) {
+        DumbAwareAction("New Chat", "Start a new agent chat", AllIcons.General.Add) {
 
         override fun actionPerformed(e: AnActionEvent) {
             tabs.add()
@@ -61,7 +61,7 @@ class ClaudeChatToolWindowFactory : ToolWindowFactory, DumbAware {
     }
 
     private class CloseChatAction(private val tabs: ChatTabs) :
-        DumbAwareAction("Close Chat", "Close this chat and stop its Claude process", AllIcons.Actions.Close) {
+        DumbAwareAction("Close Chat", "Close this chat and stop its agent process", AllIcons.Actions.Close) {
 
         override fun getActionUpdateThread() = ActionUpdateThread.EDT
 
@@ -88,16 +88,16 @@ class ClaudeChatToolWindowFactory : ToolWindowFactory, DumbAware {
         const val TOOL_WINDOW_ID = "Agent Chat"
         private val CHAT_TABS = Key.create<ChatTabs>("AgentChat.ChatTabs")
 
-        /** Opens the Claude tool window and adds a file, or lines of it, to the selected chat's context. */
+        /** Opens the Agent Chat tool window and adds a file, or lines of it, to the selected chat's context. */
         fun attachToChat(project: Project, path: String, lines: IntRange?) = withChat(project) { it.attachFile(path, lines) }
 
-        /** Opens the Claude tool window with the caret in the selected chat's message box. */
+        /** Opens the Agent Chat tool window with the caret in the selected chat's message box. */
         fun focusChat(project: Project) = withChat(project) { it.focusInput() }
 
-        /** Opens the Claude tool window and opens or closes the selected chat's activity strip. */
+        /** Opens the Agent Chat tool window and opens or closes the selected chat's activity strip. */
         fun toggleActivity(project: Project) = withChat(project) { it.toggleActivity() }
 
-        /** Opens the Claude tool window and passes [action] the selected chat, or a new one when [newChat]. */
+        /** Opens the Agent Chat tool window and passes [action] the selected chat, or a new one when [newChat]. */
         fun withChat(project: Project, newChat: Boolean = false, action: (ChatPanel) -> Unit) {
             val toolWindow = ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID) ?: return
             // Activation creates the first chat if the tool window was never opened.

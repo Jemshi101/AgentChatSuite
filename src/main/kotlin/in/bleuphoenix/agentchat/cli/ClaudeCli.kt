@@ -2,7 +2,7 @@ package `in`.bleuphoenix.agentchat.cli
 
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.util.SystemInfo
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.File
 import java.nio.charset.StandardCharsets
 
@@ -43,7 +43,7 @@ object ClaudeCli {
      * Returns [configuredPath] if it's set (null when it isn't executable, rather than silently using another
      * install), otherwise the first `claude` found in the usual locations.
      */
-    fun findExecutable(configuredPath: String? = ClaudeChatSettings.options.cliPath): String? {
+    fun findExecutable(configuredPath: String? = AgentChatSettings.options.cliPath): String? {
         if (!configuredPath.isNullOrBlank()) return configuredPath.takeIf { File(it).canExecute() }
         // IDEs launched from the Dock don't inherit the shell PATH, so check the usual install locations first.
         return defaultLocations().firstOrNull { File(it).canExecute() }

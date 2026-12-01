@@ -11,7 +11,7 @@ import `in`.bleuphoenix.agentchat.cli.ModelOption
 import `in`.bleuphoenix.agentchat.cli.SlashCommand
 import `in`.bleuphoenix.agentchat.history.SessionInfo
 import `in`.bleuphoenix.agentchat.review.ReviewState
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import `in`.bleuphoenix.agentchat.ide.FileMatch
 
 /** Everything the chat screen shows. Mutated on the EDT; Compose recomposes from it. */
@@ -70,14 +70,14 @@ class ChatState {
 
     /** The strip's folded sections, by title; the same in every chat and kept across restarts (see [toggleSection]). */
     val collapsedSections = mutableStateListOf<String>().apply {
-        addAll(runCatching { ClaudeChatSettings.options.collapsedActivitySections }.getOrDefault(emptyList()))
+        addAll(runCatching { AgentChatSettings.options.collapsedActivitySections }.getOrDefault(emptyList()))
     }
 
     /** Folds or unfolds the strip's [title] section, and remembers that for new chats. */
     fun toggleSection(title: String) {
         if (!collapsedSections.remove(title)) collapsedSections += title
         // No settings service in plain unit tests.
-        runCatching { ClaudeChatSettings.options.collapsedActivitySections = collapsedSections.toMutableList() }
+        runCatching { AgentChatSettings.options.collapsedActivitySections = collapsedSections.toMutableList() }
     }
 
     /** Slash commands and skills the CLI accepts, and the models it offers (see [`in`.bleuphoenix.agentchat.cli.CliCatalog]). */

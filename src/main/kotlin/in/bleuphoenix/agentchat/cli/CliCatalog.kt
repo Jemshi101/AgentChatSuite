@@ -4,7 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.openapi.diagnostic.logger
-import `in`.bleuphoenix.agentchat.settings.ClaudeChatSettings
+import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
@@ -84,7 +84,7 @@ object CliCatalog {
     /** Asks the CLI for its catalog. Blocks for a few seconds; call off the EDT. Null if the CLI can't be run. */
     fun load(workDir: String): Catalog? {
         // Cursor commands added since the last load are new commands, so the cached list is out of date.
-        if (ClaudeChatSettings.options.syncCursorCommands && CursorCommands.syncAll().isNotEmpty()) byWorkDir.remove(workDir)
+        if (AgentChatSettings.options.syncCursorCommands && CursorCommands.syncAll().isNotEmpty()) byWorkDir.remove(workDir)
         cached(workDir)?.let { return it }
         val executable = ClaudeCli.findExecutable() ?: return null
         val process = runCatching {
@@ -178,7 +178,7 @@ object CliCatalog {
 
     const val DEFAULT = "default"
 
-    private const val REQUEST_ID = "claudechat-initialize"
+    private const val REQUEST_ID = "agentchat-initialize"
     private const val TIMEOUT_SECONDS = 20L
     private val LOG = logger<CliCatalog>()
 
