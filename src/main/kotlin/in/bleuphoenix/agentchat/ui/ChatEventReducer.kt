@@ -215,7 +215,7 @@ class ChatEventReducer(
         flush()
         shownError = event.text
         if (event.authRequired) {
-            state.items += LoginItem(state.newKey(), retry = state.items.lastOrNull { it is UserItem } as UserItem?)
+            state.items += LoginItem(state.newKey(), retry = state.items.lastOrNull { it is UserItem } as UserItem?, text = state.signIn)
         } else {
             addNotice(event.text.ifEmpty { event.code }, isError = true)
         }

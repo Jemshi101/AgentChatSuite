@@ -523,7 +523,7 @@ private fun ChangesCard(item: ChangesItem, actions: ChatActions) {
     }
 }
 
-/** Claude Code isn't signed in: signs it in here, as the CLI's own /login can't run in a chat. */
+/** The agent isn't signed in: signs it in here, as the CLI's own /login can't run in a chat. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LoginCard(item: LoginItem, actions: ChatActions) {
@@ -540,25 +540,25 @@ private fun LoginCard(item: LoginItem, actions: ChatActions) {
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("Sign in to Claude", fontWeight = FontWeight.SemiBold)
+        val text = item.text
+        Text(text.title, fontWeight = FontWeight.SemiBold)
         when (item.status) {
             LoginStatus.Ready, LoginStatus.Failed -> {
                 Text(
-                    "Claude Code isn't signed in on this computer." +
-                        if (item.retry != null) " Sign in and your message is sent again." else "",
+                    text.description + if (item.retry != null) " Sign in and your message is sent again." else "",
                     style = readingStyle(),
                     color = colors.muted,
                 )
                 item.detail?.takeIf { item.status == LoginStatus.Failed }?.let { Text(it, style = smallStyle(), color = colors.error) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DefaultButton(onClick = { actions.signIn(item, console = false) }) { Text("Sign in with Claude") }
-                    OutlinedButton(onClick = { actions.signIn(item, console = true) }) { Text("Use an Anthropic Console account") }
+                    DefaultButton(onClick = { actions.signIn(item, console = false) }) { Text(text.primary) }
+                    text.alternative?.let { label -> OutlinedButton(onClick = { actions.signIn(item, console = true) }) { Text(label) } }
                 }
             }
             LoginStatus.Waiting -> {
                 ThinkingRow("Finish signing in in your browser…")
                 item.url?.let { url -> Link("Open the sign-in page", onClick = { actions.openLink(url) }) }
-                LoginCodeField(onSend = { actions.sendLoginCode(item, it) })
+                if (text.takesCode) LoginCodeField(onSend = { actions.sendLoginCode(item, it) })
             }
             LoginStatus.Done -> Text("✓ ${item.detail.orEmpty()}", style = smallStyle(), color = colors.muted)
         }

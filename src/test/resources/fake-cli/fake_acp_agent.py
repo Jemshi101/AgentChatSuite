@@ -6,6 +6,7 @@ use ids from 0, as Cursor's do, so ids clash with the client's on purpose.
 - initialize: loadSession, no resume; session/new: session "fake-1" in mode "agent", with models Auto and Fast
 - session/load: replays a user message (in two chunks), an edit and a reply, then answers
 - session/list: this folder's session and one from another folder
+- signed out (a file named `signed-out` next to this script): session/new and session/load fail as Antigravity's do
 - session/set_mode, session/set_model, session/set_config_option: {} (set_mode also sends current_mode_update)
 - a prompt, by its text:
   - "EDIT <path>": changes "old" to "new" in that file, reported as an edit with a whole-file diff
@@ -118,6 +119,8 @@ for line in sys.stdin:
             threading.Thread(target=callback, args=(msg.get("result", {}),), daemon=True).start()
     elif method == "initialize":
         respond(rid, {"protocolVersion": 1, "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"list": {}}}, "authMethods": []})
+    elif method in ("session/new", "session/load") and os.path.exists(os.path.join(HERE, "signed-out")):
+        send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32000, "message": "Authentication required"}})
     elif method in ("session/new", "session/load"):
         if method == "session/load":
             update({"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "ear"}})

@@ -32,6 +32,9 @@ class ChatState {
     /** The MCP servers this chat's Claude started with and how each is doing, from the session's `init` event. */
     var mcpServers by mutableStateOf<List<McpStatus>>(emptyList())
 
+    /** What the sign-in card says for this chat's agent. */
+    var signIn: SignInText = SignInText.CLAUDE
+
     /** Files or an image are being dragged over the chat; it shows where to drop them. */
     var dropping by mutableStateOf(false)
 
@@ -346,7 +349,25 @@ class CompactedItem(key: String, val automatic: Boolean, val before: Long, val a
  * The CLI isn't signed in (or the user typed /login): a card that signs it in with `claude auth login`. [retry] is
  * the message that failed for it, sent again once signed in.
  */
-class LoginItem(key: String, val retry: UserItem?) : ChatItem(key) {
+/** What the sign-in card says for the chat's agent: [alternative] is a second way to sign in, [takesCode] when the browser may show a code to paste. */
+data class SignInText(
+    val title: String,
+    val description: String,
+    val primary: String,
+    val alternative: String? = null,
+    val takesCode: Boolean = true,
+) {
+    companion object {
+        val CLAUDE = SignInText(
+            "Sign in to Claude",
+            "Claude Code isn't signed in on this computer.",
+            "Sign in with Claude",
+            alternative = "Use an Anthropic Console account",
+        )
+    }
+}
+
+class LoginItem(key: String, val retry: UserItem?, val text: SignInText = SignInText.CLAUDE) : ChatItem(key) {
     var status by mutableStateOf(LoginStatus.Ready)
 
     /** The sign-in page, once the CLI has printed it. */

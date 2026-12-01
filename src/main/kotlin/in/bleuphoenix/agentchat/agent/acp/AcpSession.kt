@@ -8,6 +8,7 @@ import com.intellij.openapi.diagnostic.logger
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSession
 import `in`.bleuphoenix.agentchat.agent.McpControl
+import `in`.bleuphoenix.agentchat.agent.SignInRequired
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.arr
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.obj
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.str
@@ -112,7 +113,7 @@ class AcpSession(
         } catch (e: AcpConnection.AcpError) {
             stop(started)
             throw if (e.message.orEmpty().contains("auth", ignoreCase = true)) {
-                IOException("${profile.displayName} isn't signed in. ${profile.signInHint}")
+                SignInRequired("${profile.displayName} isn't signed in. ${profile.signInHint}")
             } else {
                 IOException("${profile.displayName}: ${e.message}")
             }

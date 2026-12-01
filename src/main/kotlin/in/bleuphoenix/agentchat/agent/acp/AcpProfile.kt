@@ -2,9 +2,12 @@ package `in`.bleuphoenix.agentchat.agent.acp
 
 import com.google.gson.JsonObject
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.AgentSignIn
 import `in`.bleuphoenix.agentchat.cli.ClaudeCli
+import `in`.bleuphoenix.agentchat.cli.CliLogin
 import `in`.bleuphoenix.agentchat.ui.DebugMode
 import `in`.bleuphoenix.agentchat.ui.PermissionMode
+import `in`.bleuphoenix.agentchat.ui.SignInText
 import java.io.File
 
 /**
@@ -22,6 +25,9 @@ abstract class AcpProfile(val id: String, val displayName: String) {
     /** What to tell the user when the agent isn't installed or signed in. */
     abstract val installHint: String
     abstract val signInHint: String
+
+    /** Signing in from the chat's sign-in card. */
+    abstract val signIn: AgentSignIn
 
     /** The agent's mode id for the chat's [mode]. */
     abstract fun modeFor(mode: PermissionMode): String
@@ -65,6 +71,18 @@ object CursorProfile : AcpProfile("cursor", "Cursor") {
     override val installHint = "Install the Cursor CLI (curl https://cursor.com/install -fsS | bash)."
     override val signInHint = "Run `agent login` in a terminal to sign in to Cursor."
 
+    /** `agent login` opens the browser and finishes once signed in there; `agent status` names the account. */
+    override val signIn = object : AgentSignIn(
+        SignInText("Sign in to Cursor", "The Cursor CLI isn't signed in on this computer.", "Sign in with Cursor", takesCode = false),
+    ) {
+        override fun command(alternative: Boolean) = executable()?.let { listOf(it, "login") }
+        override fun account(workDir: String, output: String) =
+            executable()?.let { runCatching { accountIn(CliLogin.output(listOf(it, "status"), workDir)) }.getOrNull() }
+    }
+
+    /** The account in `agent status`'s "✓ Logged in as …". */
+    fun accountIn(status: String): String? = Regex("""Logged in as (\S+)""").find(status)?.groupValues?.get(1)
+
     override fun modeFor(mode: PermissionMode) = when (mode.id) {
         "plan" -> "plan"
         "ask" -> "ask"
@@ -100,6 +118,18 @@ object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
     override val arguments = listOf("acp")
     override val installHint = "Install the Antigravity CLI (curl -fsSL https://antigravity.google/cli/install.sh | bash)."
     override val signInHint = "Run `~/.local/bin/agy acp --login` in a terminal to sign in to Antigravity."
+
+    /** `agy acp --login` prints a Google sign-in address, reads the code the page shows, and names the account. */
+    override val signIn = object : AgentSignIn(
+        SignInText("Sign in to Antigravity", "The Antigravity CLI isn't signed in on this computer.", "Sign in with Google"),
+    ) {
+        override fun command(alternative: Boolean) = executable()?.let { listOf(it, "acp", "--login") }
+        override fun account(workDir: String, output: String) = accountIn(output)
+    }
+
+    /** The account in the sign-in's last line, "Logged in as ….". */
+    fun accountIn(output: String): String? =
+        Regex("""^Logged in as (.+?)\.?\s*$""", RegexOption.MULTILINE).find(output)?.groupValues?.get(1)
 
     override fun modeFor(mode: PermissionMode) = when (mode.id) {
         "plan" -> "plan"

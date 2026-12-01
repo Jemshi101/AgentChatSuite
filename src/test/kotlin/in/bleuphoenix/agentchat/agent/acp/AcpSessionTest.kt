@@ -7,6 +7,7 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSession
+import `in`.bleuphoenix.agentchat.agent.SignInRequired
 import `in`.bleuphoenix.agentchat.ui.PermissionMode
 import `in`.bleuphoenix.agentchat.ui.TaskStatus
 import java.io.File
@@ -29,6 +30,7 @@ class AcpSessionTest : BasePlatformTestCase() {
         override val arguments = emptyList<String>()
         override val installHint = "Install it."
         override val signInHint = "Sign in."
+        override val signIn = CursorProfile.signIn
         override fun modeFor(mode: PermissionMode) = CursorProfile.modeFor(mode)
         override fun buildMode(autoAcceptEdits: Boolean) = "agent"
         override fun planRequest(method: String, params: JsonObject) = CursorProfile.planRequest(method, params)
@@ -217,6 +219,21 @@ class AcpSessionTest : BasePlatformTestCase() {
         session.sendUserMessage("next", emptyList())
         awaitTurns(1)
         assertEquals("fake-1", promptSession(received("session/prompt").single()))
+    }
+
+    fun `test an agent that isn't signed in asks for sign-in, and works once signed in`() {
+        val signedOut = File(dir, "signed-out").apply { writeText("") }
+        try {
+            session.sendUserMessage("hello", emptyList())
+            fail("expected SignInRequired")
+        } catch (e: SignInRequired) {
+            assertTrue(e.message!!.contains("isn't signed in"))
+        }
+
+        signedOut.delete()
+        session.restart()
+        session.sendUserMessage("hello", emptyList())
+        assertFalse(awaitEvent<AgentEvent.TurnEnded>().failed)
     }
 
     fun `test the history lists only this project's chats`() {

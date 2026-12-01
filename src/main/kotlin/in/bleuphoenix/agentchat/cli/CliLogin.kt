@@ -4,16 +4,16 @@ import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
-import java.io.IOException
 import java.nio.charset.StandardCharsets
 import kotlin.concurrent.thread
 
 /**
- * Signs the CLI in with `claude auth login`, which the chat can run without a terminal (the CLI's own `/login` isn't
- * available in stream-json mode). The CLI opens the browser and prints the sign-in address; if the browser shows a
- * code instead of finishing by itself, it's sent to the CLI with [sendCode]. Callbacks come on a background thread.
+ * Signs an agent's CLI in without a terminal: runs its sign-in [command] (`claude auth login`, `agent login`,
+ * `agy acp --login`), which opens the browser or prints the sign-in address. If the browser shows a code instead of
+ * finishing by itself, it's sent to the CLI with [sendCode]. Callbacks come on a background thread.
  */
-class ClaudeLogin(
+class CliLogin(
+    private val command: List<String>,
     private val workDir: String,
     private val onUrl: (String) -> Unit,
     private val onExit: (exitCode: Int, output: String) -> Unit,
@@ -25,14 +25,10 @@ class ClaudeLogin(
     @Volatile
     private var cancelled = false
 
-    /** [console]: sign in for Anthropic Console (API billing) rather than a Claude subscription. */
-    fun start(console: Boolean) {
-        val executable = ClaudeCli.findExecutable()
-            ?: throw IOException("Could not find the claude CLI. Install Claude Code, or set its path in Settings → Tools → Agent Chat Suite.")
-        val args = listOfNotNull(executable, "auth", "login", "--console".takeIf { console })
-        val started = cliCommand(args, workDir).withRedirectErrorStream(true).createProcess()
+    fun start() {
+        val started = cliCommand(command, workDir).withRedirectErrorStream(true).createProcess()
         process = started
-        thread(name = "claude-login", isDaemon = true) {
+        thread(name = "cli-login", isDaemon = true) {
             val output = StringBuilder()
             var urlSent = false
             // The prompt for a code doesn't end with a newline, so read what comes rather than whole lines.
@@ -71,7 +67,7 @@ class ClaudeLogin(
     }
 
     companion object {
-        private val LOG = logger<ClaudeLogin>()
+        private val LOG = logger<CliLogin>()
         private val URL = Regex("""https://\S+""")
 
         // Terminal escapes: OSC 8 hyperlinks (ESC ] 8 ;; url BEL) and colours (ESC [ ... m).
@@ -91,15 +87,20 @@ class ClaudeLogin(
          * `claude auth status`: the signed-in account's email (or the auth method when there's none), null when not
          * signed in or the CLI can't be asked.
          */
-        fun account(workDir: String): String? = runCatching {
+        fun claudeAccount(workDir: String): String? = runCatching {
             val executable = ClaudeCli.findExecutable() ?: return null
-            val process = cliCommand(listOf(executable, "auth", "status", "--json"), workDir).createProcess()
-            val text = process.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
-            process.waitFor()
-            val status = JsonParser.parseString(text).asJsonObject
+            val status = JsonParser.parseString(output(listOf(executable, "auth", "status", "--json"), workDir)).asJsonObject
             if (status.get("loggedIn")?.asBoolean != true) return null
             status.get("email")?.takeIf { it.isJsonPrimitive }?.asString ?: status.get("authMethod")?.asString ?: "Claude"
         }.getOrNull()
+
+        /** What [command] prints on stdout, without terminal escapes. */
+        fun output(command: List<String>, workDir: String): String {
+            val process = cliCommand(command, workDir).createProcess()
+            val text = process.inputStream.bufferedReader(StandardCharsets.UTF_8).readText()
+            process.waitFor()
+            return plain(text)
+        }
 
         private fun cliCommand(args: List<String>, workDir: String) = GeneralCommandLine(args)
             .withWorkDirectory(workDir)

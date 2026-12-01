@@ -5,7 +5,10 @@ import `in`.bleuphoenix.agentchat.agent.acp.AcpProfile
 import `in`.bleuphoenix.agentchat.agent.acp.AcpSession
 import `in`.bleuphoenix.agentchat.agent.acp.AntigravityProfile
 import `in`.bleuphoenix.agentchat.agent.acp.CursorProfile
+import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 import `in`.bleuphoenix.agentchat.cli.ClaudeSession
+import `in`.bleuphoenix.agentchat.cli.CliLogin
+import `in`.bleuphoenix.agentchat.ui.SignInText
 import `in`.bleuphoenix.agentchat.history.ChatHistory
 import `in`.bleuphoenix.agentchat.history.SessionInfo
 
@@ -21,6 +24,8 @@ interface AgentBackend {
 
     /** Past chats in [projectPath], newest first. Blocks: call off the EDT. */
     fun history(projectPath: String): List<SessionInfo>
+
+    val signIn: AgentSignIn
 }
 
 object ClaudeBackend : AgentBackend {
@@ -30,6 +35,14 @@ object ClaudeBackend : AgentBackend {
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = ClaudeSession(workDir, listener)
 
     override fun history(projectPath: String) = ChatHistory.list(projectPath)
+
+    /** `claude auth login`, or `--console` for Anthropic Console billing; `claude auth status` names the account. */
+    override val signIn = object : AgentSignIn(SignInText.CLAUDE) {
+        override fun command(alternative: Boolean) =
+            ClaudeCli.findExecutable()?.let { listOfNotNull(it, "auth", "login", "--console".takeIf { alternative }) }
+
+        override fun account(workDir: String, output: String) = CliLogin.claudeAccount(workDir)
+    }
 }
 
 /** An agent spoken to over ACP; [profile] says how it differs from the others. */
@@ -40,6 +53,8 @@ class AcpBackend(val profile: AcpProfile) : AgentBackend {
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = AcpSession(profile, workDir, listener)
 
     override fun history(projectPath: String) = AcpHistory(profile).list(projectPath)
+
+    override val signIn get() = profile.signIn
 }
 
 object AgentBackends {

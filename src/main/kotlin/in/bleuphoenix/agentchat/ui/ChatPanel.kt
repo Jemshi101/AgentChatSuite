@@ -22,7 +22,8 @@ import `in`.bleuphoenix.agentchat.agent.AgentSession
 import `in`.bleuphoenix.agentchat.agent.AgentBackend
 import `in`.bleuphoenix.agentchat.agent.AgentBackends
 import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
-import `in`.bleuphoenix.agentchat.cli.ClaudeLogin
+import `in`.bleuphoenix.agentchat.agent.SignInRequired
+import `in`.bleuphoenix.agentchat.cli.CliLogin
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
 import `in`.bleuphoenix.agentchat.cli.ReadOnlyCommands
@@ -193,6 +194,7 @@ class ChatPanel(
         Disposer.register(this, session)
         KeymapBridge.install(component, this)
         state.review = reviews.state
+        state.signIn = backend.signIn.text
 
         // Start in the configured mode; the session isn't running yet, so this only sets its launch flag.
         val defaultMode = PermissionMode.fromCli(
@@ -850,34 +852,43 @@ class ChatPanel(
 
     // ---- Signing in ------------------------------------------------------------------------------------------------
 
-    private var login: ClaudeLogin? = null
+    private var login: CliLogin? = null
 
     /** `/login`: the CLI can't run it in a chat, so the chat shows its own sign-in card. */
     private fun signInFromInput(): Boolean {
         if (!state.input.text.trim().toString().equals("/login", ignoreCase = true)) return false
         takeInput()
-        state.items += LoginItem(state.newKey(), retry = null)
+        state.items += LoginItem(state.newKey(), retry = null, text = state.signIn)
         return true
     }
 
+    /** Runs the agent's sign-in command; [console] picks the card's second way to sign in (Claude's Console). */
     override fun signIn(item: LoginItem, console: Boolean) {
         login?.let(Disposer::dispose)
         item.status = LoginStatus.Waiting
         item.url = null
         item.detail = null
-        lateinit var runner: ClaudeLogin
-        runner = ClaudeLogin(
+        val signIn = backend.signIn
+        val command = signIn.command(console)
+        if (command == null) {
+            item.status = LoginStatus.Failed
+            item.detail = "Could not find the ${backend.displayName} CLI."
+            return
+        }
+        lateinit var runner: CliLogin
+        runner = CliLogin(
+            command,
             workDir,
             onUrl = { url -> onEdt { item.url = url } },
             onExit = { exitCode, output ->
-                val account = if (exitCode == 0) ClaudeLogin.account(workDir) else null
+                val account = if (exitCode == 0) signIn.account(workDir, output) else null
                 onEdt { signedIn(item, runner, account, exitCode, output) }
             },
         )
         login = runner
         Disposer.register(this, runner)
         background {
-            runCatching { runner.start(console) }.onFailure { error ->
+            runCatching { runner.start() }.onFailure { error ->
                 onEdt {
                     item.status = LoginStatus.Failed
                     item.detail = error.message
@@ -892,7 +903,7 @@ class ChatPanel(
     }
 
     /** Ends [item]'s sign-in; once signed in, the CLI starts again (it reads the sign-in when it starts) and the message that failed goes again. */
-    private fun signedIn(item: LoginItem, runner: ClaudeLogin, account: String?, exitCode: Int, output: String) {
+    private fun signedIn(item: LoginItem, runner: CliLogin, account: String?, exitCode: Int, output: String) {
         if (login === runner) login = null
         Disposer.dispose(runner)
         if (account == null) {
@@ -903,7 +914,7 @@ class ChatPanel(
         }
         item.status = LoginStatus.Done
         item.detail = "Signed in as $account."
-        LOG.info("Signed in to Claude")
+        LOG.info("Signed in to ${backend.displayName}")
         val retry = item.retry?.takeIf { it in state.items && !state.busy }
         if (retry == null) {
             toCli { session.restart() }
@@ -1145,8 +1156,15 @@ class ChatPanel(
         executor {
             try {
                 action()
+            } catch (e: SignInRequired) {
+                // As with Claude's "Not logged in" reply: the sign-in card, which sends the message again.
+                LOG.info("${backend.displayName} isn't signed in")
+                onEdt {
+                    reducer.apply(AgentEvent.ReplyFailed(e.message.orEmpty(), "authentication_failed", authRequired = true))
+                    reducer.endTurn()
+                }
             } catch (e: Exception) {
-                LOG.warn("Claude CLI request failed", e)
+                LOG.warn("${backend.displayName} request failed", e)
                 onEdt {
                     reducer.endTurn()
                     reducer.addNotice(e.message ?: e.toString(), isError = true)
