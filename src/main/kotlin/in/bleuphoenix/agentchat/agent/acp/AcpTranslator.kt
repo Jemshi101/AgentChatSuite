@@ -157,7 +157,8 @@ class AcpTranslator {
         return AgentEvent.PermissionRequested(
             requestId = requestId,
             toolName = name,
-            displayName = tool.title ?: name,
+            // "Allow the agent to use Edit?", as for Claude; what it edits or runs is the detail.
+            displayName = name,
             detail = input.str("command") ?: input.str("file_path") ?: tool.title.orEmpty(),
             // Why the agent asked, e.g. Cursor's "Not in allowlist: echo".
             reason = contentText(call).takeIf { it.isNotBlank() },
