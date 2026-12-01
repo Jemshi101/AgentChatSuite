@@ -148,7 +148,8 @@ private fun SessionRow(session: SessionInfo, history: HistoryState, actions: Cha
             return@Row
         }
         Text(session.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (hovered) {
+        // Only Claude's transcripts are files the chat can rename and delete.
+        if (hovered && session.file != null) {
             Pill("Rename", primary = false) { history.renaming = session.id }
             Pill("Delete", primary = false) { actions.deleteSession(session) }
         } else {

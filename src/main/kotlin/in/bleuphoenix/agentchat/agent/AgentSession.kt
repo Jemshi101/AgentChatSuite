@@ -54,6 +54,12 @@ interface AgentSession : Disposable {
     fun resume(id: String)
 
     /**
+     * Opens past chat [id] now, its messages arriving as events, and continues it. Blocks until it's loaded. False
+     * when the agent doesn't replay chats; the chat then shows the transcript itself (Claude) and calls [resume].
+     */
+    fun openPast(id: String): Boolean = false
+
+    /**
      * Continues from a copy of the conversation that ends at message [uuid] (null: from the start), dropping what
      * came after it. Takes effect with the next message.
      */

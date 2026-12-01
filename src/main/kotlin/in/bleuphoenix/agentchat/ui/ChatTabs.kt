@@ -70,6 +70,8 @@ class ChatTabs(private val project: Project) : Disposable {
             bringForward = { tab?.let(::bringForward) },
             chatTitle = { tab?.title.orEmpty() },
             openInNewChat = { add(it) },
+            // A past chat continues with the agent it was held with.
+            agentId = past?.agent,
         )
         val created = ChatTab(panel, "chat-${nextKey++}")
         tab = created

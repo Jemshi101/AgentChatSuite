@@ -37,8 +37,26 @@ class AcpTranslator {
     /** The context window from `usage_update`, reported with the turn's end. */
     private var contextWindow: Long? = null
 
+    /**
+     * A past chat is being replayed (`session/load`): the user's messages are shown, and edits aren't reported for
+     * review, since they were made before.
+     */
+    @Volatile
+    var replaying = false
+
+    // The replayed user message being assembled from its chunks.
+    private val userText = StringBuilder()
+
     fun update(update: JsonObject): List<AgentEvent> {
         val out = mutableListOf<AgentEvent>()
+        if (update.str("sessionUpdate") == "user_message_chunk") {
+            if (replaying) {
+                textId = null
+                update.obj("content")?.takeIf { it.str("type") == "text" }?.str("text")?.let(userText::append)
+            }
+            return out
+        }
+        flushUser(out)
         when (update.str("sessionUpdate")) {
             "agent_message_chunk" -> update.obj("content")?.takeIf { it.str("type") == "text" }?.str("text")?.let { text ->
                 val id = textId ?: "acp-text-${++texts}".also {
@@ -65,9 +83,21 @@ class AcpTranslator {
                 update.long("size")?.let { contextWindow = it }
                 update.long("used")?.let { out += AgentEvent.ContextUsed(it) }
             }
-            // The chat's own mode is the source of truth; user_message_chunk only comes in replays.
+            // The chat's own mode is the source of truth.
         }
         return out
+    }
+
+    /** The end of a replay: the last user message, if the chat ended on one. */
+    fun endReplay(): List<AgentEvent> {
+        textId = null
+        return mutableListOf<AgentEvent>().also(::flushUser)
+    }
+
+    private fun flushUser(out: MutableList<AgentEvent>) {
+        if (userText.isEmpty()) return
+        out += AgentEvent.UserMessage(userText.toString())
+        userText.setLength(0)
     }
 
     private fun onTool(update: JsonObject, out: MutableList<AgentEvent>) {
@@ -96,7 +126,7 @@ class AcpTranslator {
         if ((status == "completed" || status == "failed") && !tool.finished) {
             tool.finished = true
             val diff = diff(update)
-            val raw = diff?.let { d ->
+            val raw = diff?.takeUnless { replaying }?.let { d ->
                 JsonObject().apply {
                     val old = d.str("oldText")
                     if (old == null) addProperty("type", "create") else addProperty("originalFile", old)

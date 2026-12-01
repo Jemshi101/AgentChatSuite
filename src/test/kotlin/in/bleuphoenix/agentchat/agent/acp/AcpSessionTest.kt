@@ -206,7 +206,33 @@ class AcpSessionTest : BasePlatformTestCase() {
         assertEquals(0, exits)
     }
 
+    fun `test opening a past chat shows its replay, without its old edits for review, and continues it`() {
+        assertTrue(session.openPast("fake-1"))
+
+        assertEquals("fake-1", received("session/load").single().getAsJsonObject("params").get("sessionId").asString)
+        assertEquals(AgentEvent.UserMessage("earlier"), events.filterIsInstance<AgentEvent.UserMessage>().single())
+        assertEquals("replayed", events.filterIsInstance<AgentEvent.TextDelta>().joinToString("") { it.text })
+        assertNull("an old edit isn't a change to review", events.filterIsInstance<AgentEvent.ToolFinished>().single().raw)
+
+        session.sendUserMessage("next", emptyList())
+        awaitTurns(1)
+        assertEquals("fake-1", promptSession(received("session/prompt").single()))
+    }
+
+    fun `test the history lists only this project's chats`() {
+        val launcher = File(dir, "fake-agent").path
+        val history = AcpHistory(FakeProfile(launcher)).list(dir.path)
+
+        assertEquals(listOf("fake-1"), history.map { it.id })
+        assertEquals("Fix the typo", history.single().title)
+        assertEquals("fake", history.single().agent)
+        assertNull("not a file the chat can rename or delete", history.single().file)
+        assertEquals(java.time.Instant.parse("2026-12-01T11:59:29Z").toEpochMilli(), history.single().updated)
+    }
+
     // ---- helpers ------------------------------------------------------------------------------------------------
+
+    private fun promptSession(message: JsonObject) = message.getAsJsonObject("params").get("sessionId").asString
 
     private inline fun <reified T : AgentEvent> awaitEvent(): T {
         waitFor("a ${T::class.simpleName}") { events.any { it is T } }

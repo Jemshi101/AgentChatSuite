@@ -56,6 +56,9 @@ sealed interface AgentEvent {
 
     // --- replies -------------------------------------------------------------------------------------------------
 
+    /** A message the user sent earlier, from a replayed past chat. */
+    data class UserMessage(val text: String) : AgentEvent
+
     /** A streamed text block begins; [TextDelta]s with the same [id] follow. */
     data class TextStarted(val id: String) : AgentEvent
 

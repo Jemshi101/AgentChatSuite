@@ -4,7 +4,8 @@ docs/PROTOCOL-acp.md. It records every message it receives in received.jsonl nex
 use ids from 0, as Cursor's do, so ids clash with the client's on purpose.
 
 - initialize: loadSession, no resume; session/new: session "fake-1" in mode "agent", with models Auto and Fast
-- session/load: replays one user message and one reply (the client should drop them), then answers
+- session/load: replays a user message (in two chunks), an edit and a reply, then answers
+- session/list: this folder's session and one from another folder
 - session/set_mode, session/set_model, session/set_config_option: {} (set_mode also sends current_mode_update)
 - a prompt, by its text:
   - "EDIT <path>": changes "old" to "new" in that file, reported as an edit with a whole-file diff
@@ -119,7 +120,10 @@ for line in sys.stdin:
         respond(rid, {"protocolVersion": 1, "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"list": {}}}, "authMethods": []})
     elif method in ("session/new", "session/load"):
         if method == "session/load":
-            update({"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "earlier"}})
+            update({"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "ear"}})
+            update({"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "lier"}})
+            update({"sessionUpdate": "tool_call", "toolCallId": "old-edit", "title": "Edit", "kind": "edit", "status": "completed",
+                    "content": [{"type": "diff", "path": os.path.join(HERE, "Old.kt"), "oldText": "a", "newText": "b"}]})
             update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "replayed"}})
         modes = {"currentModeId": "agent", "availableModes": [{"id": "agent", "name": "Agent"}, {"id": "plan", "name": "Plan"}, {"id": "ask", "name": "Ask"}]}
         models = {"currentModelId": "default[]", "availableModels": [{"modelId": "default[]", "name": "Auto"}, {"modelId": "fast[]", "name": "Fast"}]}
@@ -129,6 +133,10 @@ for line in sys.stdin:
         respond(rid, {})
     elif method in ("session/set_model", "session/set_config_option"):
         respond(rid, {})
+    elif method == "session/list":
+        respond(rid, {"sessions": [
+            {"sessionId": "fake-1", "cwd": params.get("cwd"), "title": "Fix the typo", "updatedAt": "2026-12-01T11:59:29Z"},
+            {"sessionId": "elsewhere", "cwd": "/somewhere/else", "title": "Other project", "updatedAt": "2026-12-01T12:00:00Z"}]})
     elif method == "session/prompt":
         text = "".join(block.get("text", "") for block in params.get("prompt", []) if block.get("type") == "text")
         threading.Thread(target=prompt, args=(rid, text), daemon=True).start()

@@ -75,6 +75,8 @@ class ChatPanel(
     /** Brings this chat forward: the IDE, the tool window and its tab. */
     private val bringForward: () -> Unit = {},
     private val openInNewChat: (SessionInfo) -> Unit = {},
+    /** The agent to run (an `AgentBackend` id), e.g. a past chat's; null for Settings' choice for new chats. */
+    agentId: String? = null,
 ) : Disposable, ChatActions {
 
     @Volatile
@@ -147,8 +149,8 @@ class ChatPanel(
         },
     )
 
-    /** The agent this chat runs: Settings → New Chats → Agent, or `-Pagent=` with runIde. */
-    private val backend: AgentBackend = AgentBackends.byId(System.getProperty(DEV_AGENT) ?: AgentChatSettings.options.agent)
+    /** The agent this chat runs: a past chat's, else `-Pagent=` with runIde, else Settings → New Chats → Agent. */
+    private val backend: AgentBackend = AgentBackends.byId(agentId ?: System.getProperty(DEV_AGENT) ?: AgentChatSettings.options.agent)
 
     // Claude's catalog, model and effort settings are Claude's; other agents report their own (ModelsReported).
     private val isClaude = backend === ClaudeBackend
@@ -566,12 +568,12 @@ class ChatPanel(
     // ---- History --------------------------------------------------------------------------------------------------
 
     private fun loadRecentChats() = background {
-        val sessions = project.basePath?.let(ChatHistory::list).orEmpty()
+        val sessions = project.basePath?.let(backend::history).orEmpty()
         onEdt { state.recent = sessions }
     }
 
     override fun openHistory() = background {
-        val sessions = project.basePath?.let(ChatHistory::list).orEmpty()
+        val sessions = project.basePath?.let(backend::history).orEmpty()
         onEdt {
             val open = state.history
             if (open != null) open.sessions = sessions else state.history = HistoryState(sessions)
@@ -594,11 +596,31 @@ class ChatPanel(
         load(session)
     }
 
-    /** Shows a past chat's transcript and continues it with `--resume` from the next message. */
+    /**
+     * Shows a past chat and continues it from the next message: Claude's from its transcript (then `--resume`),
+     * an ACP agent's as the agent replays it.
+     */
     fun load(session: SessionInfo, then: () -> Unit = {}) {
         onTitle(session.title)
+        val file = session.file
+        if (file == null) {
+            state.status = "Opening the chat…"
+            toCli {
+                try {
+                    this.session.openPast(session.id)
+                } finally {
+                    onEdt {
+                        reducer.endTurn()
+                        state.focusRequests++
+                        LOG.info("Reopened ${backend.displayName} chat ${session.id} (${state.items.size} items)")
+                        then()
+                    }
+                }
+            }
+            return
+        }
         background {
-            val entries = ChatHistory.load(session.file)
+            val entries = ChatHistory.load(file)
             onEdt {
                 reducer.continueAfter(TranscriptReplay.replay(entries, state))
                 this.session.resume(session.id)

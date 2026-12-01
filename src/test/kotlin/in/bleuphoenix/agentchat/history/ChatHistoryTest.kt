@@ -64,7 +64,7 @@ class ChatHistoryTest {
         val session = ChatHistory.list(project, root.root).single()
         ChatHistory.rename(session, "Greeting")
         assertEquals("Greeting", ChatHistory.list(project, root.root).single().title)
-        assertTrue(session.file.readText().contains("""{"type":"custom-title","customTitle":"Greeting","sessionId":"s1"}"""))
+        assertTrue(session.file!!.readText().contains("""{"type":"custom-title","customTitle":"Greeting","sessionId":"s1"}"""))
 
         assertTrue(ChatHistory.delete(session))
         assertTrue(ChatHistory.list(project, root.root).isEmpty())

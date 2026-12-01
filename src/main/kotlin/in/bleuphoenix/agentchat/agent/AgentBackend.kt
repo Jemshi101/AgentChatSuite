@@ -1,10 +1,13 @@
 package `in`.bleuphoenix.agentchat.agent
 
+import `in`.bleuphoenix.agentchat.agent.acp.AcpHistory
 import `in`.bleuphoenix.agentchat.agent.acp.AcpProfile
 import `in`.bleuphoenix.agentchat.agent.acp.AcpSession
 import `in`.bleuphoenix.agentchat.agent.acp.AntigravityProfile
 import `in`.bleuphoenix.agentchat.agent.acp.CursorProfile
 import `in`.bleuphoenix.agentchat.cli.ClaudeSession
+import `in`.bleuphoenix.agentchat.history.ChatHistory
+import `in`.bleuphoenix.agentchat.history.SessionInfo
 
 /** An agent the plugin can chat with: Claude Code now; ACP agents (Cursor, Antigravity, …) next. */
 interface AgentBackend {
@@ -15,6 +18,9 @@ interface AgentBackend {
 
     /** A new chat in [workDir]. The agent's process starts with the first message. */
     fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession
+
+    /** Past chats in [projectPath], newest first. Blocks: call off the EDT. */
+    fun history(projectPath: String): List<SessionInfo>
 }
 
 object ClaudeBackend : AgentBackend {
@@ -22,6 +28,8 @@ object ClaudeBackend : AgentBackend {
     override val displayName = "Claude Code"
 
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = ClaudeSession(workDir, listener)
+
+    override fun history(projectPath: String) = ChatHistory.list(projectPath)
 }
 
 /** An agent spoken to over ACP; [profile] says how it differs from the others. */
@@ -30,6 +38,8 @@ class AcpBackend(val profile: AcpProfile) : AgentBackend {
     override val displayName get() = profile.displayName
 
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = AcpSession(profile, workDir, listener)
+
+    override fun history(projectPath: String) = AcpHistory(profile).list(projectPath)
 }
 
 object AgentBackends {

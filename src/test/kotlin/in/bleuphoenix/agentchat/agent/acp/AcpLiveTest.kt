@@ -58,6 +58,21 @@ class AcpLiveTest : BasePlatformTestCase() {
             assertNotNull("an edit with the file before it", edit)
             assertTrue(edit!!.raw!!.get("originalFile").asString.contains("Helo,"))
             assertTrue(file.readText().contains("Hello,"))
+
+            // The chat is in the agent's history for this folder, and reopens with its messages.
+            val id = session.sessionId!!
+            assertTrue("listed: $id", AcpHistory(profile).list(dir.path).any { it.id == id })
+            val reopened = mutableListOf<AgentEvent>()
+            val past = AcpSession(profile, dir.path, object : AgentSession.Listener {
+                override fun onEvents(events: List<AgentEvent>) = synchronized(reopened) { reopened += events }.let { }
+                override fun onExit(exitCode: Int, stderr: String) = Unit
+            })
+            Disposer.register(testRootDisposable, past)
+            assertTrue(past.openPast(id))
+            val replayed = synchronized(reopened) { reopened.toList() }
+            println("[$id] replay: ${replayed.filterIsInstance<AgentEvent.UserMessage>()}")
+            assertEquals(2, replayed.filterIsInstance<AgentEvent.UserMessage>().size)
+            assertTrue("old edits aren't for review", replayed.filterIsInstance<AgentEvent.ToolFinished>().all { it.raw == null })
         } finally {
             Disposer.dispose(session)
             dir.deleteRecursively()

@@ -136,6 +136,10 @@ class ChatEventReducer(
             }
             is AgentEvent.TextDelta -> streamedBlocks[event.id]?.text?.append(event.text)
             is AgentEvent.Text -> state.items += AssistantTextItem(state.newKey(), event.text)
+            is AgentEvent.UserMessage -> {
+                flush()
+                state.items += UserItem(state.newKey(), event.text, emptyList(), forkPoint = null)
+            }
             is AgentEvent.ReplyFailed -> onReplyFailed(event)
             is AgentEvent.ToolStarted -> onToolStarted(event)
             is AgentEvent.ToolFinished -> onToolFinished(event)

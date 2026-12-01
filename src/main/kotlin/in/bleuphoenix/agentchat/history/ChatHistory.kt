@@ -6,8 +6,11 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 
-/** A past chat: one CLI session transcript. [updated] is the transcript's last-modified time (epoch ms). */
-data class SessionInfo(val id: String, val file: File, val title: String, val updated: Long)
+/**
+ * A past chat with [agent] (an `AgentBackend` id). [file] is its transcript for Claude, which the chat can rename
+ * and delete; null for agents that keep their own history (ACP's `session/list`). [updated] is epoch ms.
+ */
+data class SessionInfo(val id: String, val file: File?, val title: String, val updated: Long, val agent: String = "claude")
 
 /**
  * Past chats for a project, read from the CLI's session transcripts (`~/.claude/projects/<project>/<id>.jsonl`, see
@@ -60,10 +63,10 @@ object ChatHistory {
             addProperty("customTitle", title)
             addProperty("sessionId", session.id)
         }
-        session.file.appendText(entry.toString() + "\n", StandardCharsets.UTF_8)
+        session.file?.appendText(entry.toString() + "\n", StandardCharsets.UTF_8)
     }
 
-    fun delete(session: SessionInfo): Boolean = session.file.delete()
+    fun delete(session: SessionInfo): Boolean = session.file?.delete() == true
 
     private fun firstPrompt(file: File): String? = file.useLines(StandardCharsets.UTF_8) { lines ->
         lines.take(HEAD_LINES)

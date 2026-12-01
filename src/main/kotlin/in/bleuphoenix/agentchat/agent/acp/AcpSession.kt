@@ -96,22 +96,7 @@ class AcpSession(
         val started = AcpConnection(commandLine, this)
         connection = started
         try {
-            val init = started.call("initialize", JsonObject().apply {
-                addProperty("protocolVersion", PROTOCOL_VERSION)
-                add("clientCapabilities", JsonObject().apply {
-                    add("fs", JsonObject().apply {
-                        addProperty("readTextFile", true)
-                        addProperty("writeTextFile", true)
-                    })
-                    addProperty("terminal", false)
-                })
-                // Cursor rejects an initialize without clientInfo.version ("Invalid params").
-                add("clientInfo", JsonObject().apply {
-                    addProperty("name", "agent-chat-suite")
-                    addProperty("title", "Agent Chat Suite")
-                    addProperty("version", pluginVersion)
-                })
-            }, START_SECONDS).asJsonObject
+            val init = started.call("initialize", initializeParams(), START_SECONDS).asJsonObject
             val capabilities = init.obj("agentCapabilities") ?: JsonObject()
             val session = startSession(started, capabilities)
             agentMode = session?.obj("modes")?.str("currentModeId")
@@ -147,14 +132,20 @@ class AcpSession(
         val existing = sessionId
         if (existing != null) {
             params.addProperty("sessionId", existing)
-            val sessions = capabilities.obj("sessionCapabilities")
-            if (sessions?.obj("resume") != null) return connection.call("session/resume", params, START_SECONDS).takeIf { it.isJsonObject }?.asJsonObject
-            if (capabilities.get("loadSession")?.asBoolean == true) {
-                replaying = true
+            val canLoad = capabilities.get("loadSession")?.asBoolean == true
+            val canResume = capabilities.obj("sessionCapabilities")?.obj("resume") != null
+            if (canResume && !(openingPast && canLoad)) {
+                return connection.call("session/resume", params, START_SECONDS).takeIf { it.isJsonObject }?.asJsonObject
+            }
+            if (canLoad) {
+                // A past chat being opened is shown as it replays; after a restart the chat already shows it.
+                replaying = !openingPast
+                translator.replaying = openingPast
                 try {
                     return connection.call("session/load", params, START_SECONDS).takeIf { it.isJsonObject }?.asJsonObject
                 } finally {
                     replaying = false
+                    translator.replaying = false
                 }
             }
             LOG.info("${profile.displayName} can't continue session $existing; starting a new one")
@@ -370,6 +361,22 @@ class AcpSession(
         sessionId = id
     }
 
+    // Set while a past chat is opened, so its replay reaches the chat.
+    @Volatile
+    private var openingPast = false
+
+    override fun openPast(id: String): Boolean {
+        resume(id)
+        openingPast = true
+        try {
+            ensureStarted()
+        } finally {
+            openingPast = false
+        }
+        listener.onEvents(translator.endReplay())
+        return true
+    }
+
     /** ACP can't fork at a message; starting over (null) begins a new session. */
     override fun forkAt(uuid: String?) {
         if (uuid != null) {
@@ -453,29 +460,46 @@ class AcpSession(
         if (!disposed) listener.onExit(exitCode, stderr)
     }
 
-    private companion object {
-        val LOG = logger<AcpSession>()
+    companion object {
+        private val LOG = logger<AcpSession>()
+
+        fun initializeParams() = JsonObject().apply {
+            addProperty("protocolVersion", PROTOCOL_VERSION)
+            add("clientCapabilities", JsonObject().apply {
+                add("fs", JsonObject().apply {
+                    addProperty("readTextFile", true)
+                    addProperty("writeTextFile", true)
+                })
+                addProperty("terminal", false)
+            })
+            // Cursor rejects an initialize without clientInfo.version ("Invalid params").
+            add("clientInfo", JsonObject().apply {
+                addProperty("name", "agent-chat-suite")
+                addProperty("title", "Agent Chat Suite")
+                addProperty("version", pluginVersion)
+            })
+        }
 
         /** The models each agent offered in its latest session, by profile id. */
-        val catalogs = ConcurrentHashMap<String, AgentEvent.ModelsReported>()
-        const val PROTOCOL_VERSION = 1
-        const val START_SECONDS = 120L
-        const val SETTING_SECONDS = 30L
+        private val catalogs = ConcurrentHashMap<String, AgentEvent.ModelsReported>()
+        private const val PROTOCOL_VERSION = 1
+        private const val START_SECONDS = 120L
+        private const val SETTING_SECONDS = 30L
 
         /** The `<version>` the build writes into plugin.xml (the platform's lookups for it are internal API). */
-        val pluginVersion: String by lazy {
+        private val pluginVersion: String by lazy {
             runCatching {
                 AcpSession::class.java.classLoader.getResource("META-INF/plugin.xml")?.readText()
                     ?.let { Regex("<version>([^<]+)</version>").find(it)?.groupValues?.get(1)?.trim() }
             }.getOrNull() ?: "dev"
         }
 
-        fun textBlock(text: String) = JsonObject().apply {
+        private fun textBlock(text: String) = JsonObject().apply {
             addProperty("type", "text")
             addProperty("text", text)
         }
 
-        fun outcome(outcome: String, optionId: String?) = JsonObject().apply {
+        private fun outcome(outcome: String, optionId: String?) = JsonObject().apply {
             add("outcome", JsonObject().apply {
                 addProperty("outcome", outcome)
                 optionId?.let { addProperty("optionId", it) }
@@ -483,7 +507,7 @@ class AcpSession(
         }
 
         /** `fs/read_text_file`: [line] is 1-based; [limit] lines from there. */
-        fun readFile(params: JsonObject): JsonObject {
+        private fun readFile(params: JsonObject): JsonObject {
             val lines = File(params.str("path") ?: throw IOException("No path")).readText().split("\n")
             val start = ((params.get("line")?.takeIf { it.isJsonPrimitive }?.asInt ?: 1) - 1).coerceIn(0, lines.size)
             val limit = params.get("limit")?.takeIf { it.isJsonPrimitive }?.asInt
@@ -491,7 +515,7 @@ class AcpSession(
             return JsonObject().apply { addProperty("content", lines.subList(start, end).joinToString("\n")) }
         }
 
-        fun writeFile(params: JsonObject) {
+        private fun writeFile(params: JsonObject) {
             val file = File(params.str("path") ?: throw IOException("No path"))
             file.parentFile?.mkdirs()
             file.writeText(params.str("content").orEmpty())
