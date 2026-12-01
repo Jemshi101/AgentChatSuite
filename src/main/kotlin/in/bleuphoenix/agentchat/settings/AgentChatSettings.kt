@@ -25,6 +25,9 @@ class AgentChatSettings : SimplePersistentStateComponent<AgentChatSettings.Optio
     }
 
     class Options : BaseState() {
+        /** The agent new chats use (an [`in`.bleuphoenix.agentchat.agent.AgentBackend] id). */
+        var agent by string("claude")
+
         /** Path to the `claude` executable; null means detect it. */
         var cliPath by string()
 

@@ -45,7 +45,14 @@ class AcpSession(
     private var mode: PermissionMode? = null
     private var agentMode: String? = null
     @Volatile
+    private var model: String? = null
+    @Volatile
     private var effort: String? = null
+
+    init {
+        // The models this agent offered last time, so the picker isn't empty before the first message.
+        catalogs[profile.id]?.let { listener.onEvents(listOf(it)) }
+    }
 
     /** An agent request waiting for the user: its JSON-RPC id and options, or a plan the agent wrote as a file. */
     private class Pending(val rpcId: JsonElement?, val options: JsonArray? = null, val plan: Boolean = false)
@@ -108,7 +115,13 @@ class AcpSession(
             val capabilities = init.obj("agentCapabilities") ?: JsonObject()
             val session = startSession(started, capabilities)
             agentMode = session?.obj("modes")?.str("currentModeId")
+            session?.let { AcpTranslator.models(it, profile.effortOption) }?.let { models ->
+                catalogs[profile.id] = models
+                // A model or effort chosen before the start wins over the agent's current one.
+                listener.onEvents(listOf(models.copy(current = model ?: models.current, effort = effort ?: models.effort)))
+            }
             mode?.let { applyMode(started, it) }
+            model?.let { applyModel(started, it) }
             effort?.let { applyEffort(started, it) }
             LOG.info("${profile.displayName} session $sessionId started")
         } catch (e: AcpConnection.AcpError) {
@@ -311,15 +324,25 @@ class AcpSession(
         addProperty("modeId", target)
     }
 
-    /** Only switched in a running chat: each agent has its own model list, and the chat's choice is Claude's. */
+    /** A model from the agent's own list (see [AgentEvent.ModelsReported]); applies now, or when the session starts. */
     override fun setModel(value: String) {
-        if (value == CliCatalog.DEFAULT) return
+        model = value.takeUnless { it == CliCatalog.DEFAULT }
         val started = connection?.takeIf { it.isAlive && sessionId != null } ?: return
+        model?.let { applyModel(started, it) }
+    }
+
+    private fun applyModel(started: AcpConnection, value: String) {
+        val params = JsonObject().apply { addProperty("sessionId", sessionId) }
+        val option = profile.modelOption
         runCatching {
-            started.call("session/set_model", JsonObject().apply {
-                addProperty("sessionId", sessionId)
-                addProperty("modelId", value)
-            }, SETTING_SECONDS)
+            if (option != null) {
+                started.call("session/set_config_option", params.apply {
+                    addProperty("configId", option)
+                    addProperty("value", value)
+                }, SETTING_SECONDS)
+            } else {
+                started.call("session/set_model", params.apply { addProperty("modelId", value) }, SETTING_SECONDS)
+            }
         }.onFailure { LOG.info("${profile.displayName} has no model $value: ${it.message}") }
     }
 
@@ -432,6 +455,9 @@ class AcpSession(
 
     private companion object {
         val LOG = logger<AcpSession>()
+
+        /** The models each agent offered in its latest session, by profile id. */
+        val catalogs = ConcurrentHashMap<String, AgentEvent.ModelsReported>()
         const val PROTOCOL_VERSION = 1
         const val START_SECONDS = 120L
         const val SETTING_SECONDS = 30L

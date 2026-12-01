@@ -19,7 +19,9 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.util.concurrency.SequentialTaskExecutor
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSession
+import `in`.bleuphoenix.agentchat.agent.AgentBackend
 import `in`.bleuphoenix.agentchat.agent.AgentBackends
+import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.ClaudeLogin
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
@@ -145,7 +147,13 @@ class ChatPanel(
         },
     )
 
-    private val session: AgentSession = AgentBackends.byId(System.getProperty(DEV_AGENT)).newSession(
+    /** The agent this chat runs: Settings → New Chats → Agent, or `-Pagent=` with runIde. */
+    private val backend: AgentBackend = AgentBackends.byId(System.getProperty(DEV_AGENT) ?: AgentChatSettings.options.agent)
+
+    // Claude's catalog, model and effort settings are Claude's; other agents report their own (ModelsReported).
+    private val isClaude = backend === ClaudeBackend
+
+    private val session: AgentSession = backend.newSession(
         workDir = workDir,
         listener = object : AgentSession.Listener {
             override fun onEvents(events: List<AgentEvent>) = onEdt {
@@ -190,10 +198,12 @@ class ChatPanel(
         )
         state.mode = defaultMode
         session.setMode(defaultMode)
-        state.model = AgentChatSettings.options.model
-        state.effort = AgentChatSettings.options.effort
+        if (isClaude) {
+            state.model = AgentChatSettings.options.model
+            state.effort = AgentChatSettings.options.effort
+        }
         ChatAppearance.fontPercent = AgentChatSettings.options.chatFontPercent
-        loadCatalog()
+        if (isClaude) loadCatalog()
         state.shortcutTips = shortcutTips()
         background {
             val files = InstructionFiles.resolve(workDir, InstructionFiles.names(AgentChatSettings.options.instructionFiles))
@@ -924,14 +934,14 @@ class ChatPanel(
     override fun selectModel(value: String) {
         state.model = value.takeUnless { it == CliCatalog.DEFAULT }
         // Like Cursor, the choice sticks: new chats start with it.
-        AgentChatSettings.options.model = state.model
+        if (isClaude) AgentChatSettings.options.model = state.model
         toCli { session.setModel(value) }
     }
 
     override fun selectEffort(level: String?) {
         state.effort = level
         // Sticks like the model: new chats start with it.
-        AgentChatSettings.options.effort = level
+        if (isClaude) AgentChatSettings.options.effort = level
         toCli { session.setEffort(level) }
     }
 

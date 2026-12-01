@@ -89,6 +89,17 @@ class AcpSessionTest : BasePlatformTestCase() {
         assertEquals("ask", setMode.getAsJsonObject("params").get("modeId").asString)
     }
 
+    fun `test the agent's models are reported, and a model chosen before the start is applied`() {
+        session.setModel("fast[]")
+        session.sendUserMessage("hello", emptyList())
+        awaitEvent<AgentEvent.TurnEnded>()
+
+        val models = events.filterIsInstance<AgentEvent.ModelsReported>().last()
+        assertEquals(listOf("default[]", "fast[]"), models.models.map { it.value })
+        assertEquals("the chat's choice, not the agent's default", "fast[]", models.current)
+        assertEquals("fast[]", received("session/set_model").single().getAsJsonObject("params").get("modelId").asString)
+    }
+
     fun `test an edit reports the file before it, for review`() {
         val file = File(dir, "Greeting.kt").apply { writeText("val old = 1\n") }
         session.sendUserMessage("EDIT ${file.path}", emptyList())

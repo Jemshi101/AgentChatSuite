@@ -29,6 +29,9 @@ abstract class AcpProfile(val id: String, val displayName: String) {
     /** The mode a plan is built in. */
     abstract fun buildMode(autoAcceptEdits: Boolean): String
 
+    /** The `session/set_config_option` id that picks the model; null to use `session/set_model`. */
+    open val modelOption: String? = null
+
     /** The `session/set_config_option` id of the effort setting, and its value for the chat's [level]. */
     open val effortOption: String? = null
     open fun effortValue(level: String): String = level
@@ -109,6 +112,7 @@ object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
 
     override fun buildMode(autoAcceptEdits: Boolean) = if (autoAcceptEdits) "accept-edits" else "default"
 
+    override val modelOption = "model"
     override val effortOption = "thought_level"
     override fun effortValue(level: String) = if (level == "max") "xhigh" else level
 

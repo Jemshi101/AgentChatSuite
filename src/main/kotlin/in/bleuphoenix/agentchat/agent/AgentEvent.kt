@@ -1,6 +1,7 @@
 package `in`.bleuphoenix.agentchat.agent
 
 import com.google.gson.JsonObject
+import `in`.bleuphoenix.agentchat.cli.ModelOption
 import `in`.bleuphoenix.agentchat.cli.SlashCommand
 import `in`.bleuphoenix.agentchat.ui.AlwaysAllowOption
 import `in`.bleuphoenix.agentchat.ui.McpStatus
@@ -32,6 +33,9 @@ sealed interface AgentEvent {
 
     /** The model replies run on. */
     data class ModelReported(val model: String) : AgentEvent
+
+    /** The models the agent offers, with the current one and its effort level when the agent reports them. */
+    data class ModelsReported(val models: List<ModelOption>, val current: String?, val effort: String?) : AgentEvent
 
     data class McpServersReported(val servers: List<McpStatus>) : AgentEvent
 

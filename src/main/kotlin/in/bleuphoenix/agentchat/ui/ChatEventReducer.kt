@@ -114,6 +114,11 @@ class ChatEventReducer(
             is AgentEvent.ForkPoint -> lastMessageUuid = event.id
             is AgentEvent.ModeReported -> state.mode = PermissionMode.reported(state.mode, event.mode)
             is AgentEvent.ModelReported -> onModel(event.model)
+            is AgentEvent.ModelsReported -> {
+                state.models = event.models
+                event.current?.let { state.model = it }
+                event.effort?.let { state.effort = it }
+            }
             is AgentEvent.McpServersReported -> state.mcpServers = event.servers
             is AgentEvent.CommandsChanged -> {
                 state.commands = event.commands

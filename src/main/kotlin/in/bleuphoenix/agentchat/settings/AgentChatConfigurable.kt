@@ -22,6 +22,8 @@ import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.openapi.keymap.KeymapUtil
+import `in`.bleuphoenix.agentchat.agent.AgentBackends
+import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.Effort
@@ -68,6 +70,14 @@ class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
             }
         }
         group("New Chats") {
+            row("Agent:") {
+                comboBox(AgentBackends.ALL, textListCellRenderer { it?.displayName })
+                    .bindItem({ AgentBackends.byId(options.agent) }, { options.agent = it?.id ?: ClaudeBackend.id })
+                    .comment(
+                        "Cursor and Antigravity are in preview: chat, permissions, review, modes and plans work, each with " +
+                            "its own models. Chat history, sign-in, MCP and the pages below are still Claude Code's.",
+                    )
+            }
             row("Model:") {
                 // The CLI's own list once a chat has read it; any alias or full model name can be typed too.
                 val models = CliCatalog.knownModels()

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.cli.ModelOption
 import `in`.bleuphoenix.agentchat.cli.SlashCommand
 import `in`.bleuphoenix.agentchat.ui.AlwaysAllowOption
 import `in`.bleuphoenix.agentchat.ui.TaskStatus
@@ -182,6 +183,30 @@ class AcpTranslator {
     }
 
     companion object {
+        /**
+         * The models in a `session/new` (or load) result. Antigravity's `configOptions` list models and the thinking
+         * level ([effortOption]) separately, so each model offers those levels; Cursor's `models` carry any effort in
+         * the id itself.
+         */
+        fun models(session: JsonObject, effortOption: String?): AgentEvent.ModelsReported? {
+            val options = session.arr("configOptions").orEmpty()
+            val effort = effortOption?.let { id -> options.firstOrNull { it.str("id") == id } }
+            val levels = effort?.arr("options").orEmpty().mapNotNull { it.str("value") }
+            options.firstOrNull { it.str("category") == "model" }?.let { model ->
+                val list = model.arr("options").orEmpty().mapNotNull { option ->
+                    val value = option.str("value") ?: return@mapNotNull null
+                    ModelOption(value, option.str("name") ?: value, option.str("description").orEmpty(), null, levels)
+                }
+                if (list.isNotEmpty()) return AgentEvent.ModelsReported(list, model.str("currentValue"), effort?.str("currentValue"))
+            }
+            val models = session.obj("models") ?: return null
+            val list = models.arr("availableModels").orEmpty().mapNotNull { model ->
+                val id = model.str("modelId") ?: return@mapNotNull null
+                ModelOption(id, model.str("name") ?: id, model.str("description").orEmpty(), null)
+            }
+            return list.takeIf { it.isNotEmpty() }?.let { AgentEvent.ModelsReported(it, models.str("currentModelId"), null) }
+        }
+
         /** The chat's tool name for an ACP tool kind. */
         fun name(kind: String?, title: String?): String = when (kind) {
             "edit" -> "Edit"

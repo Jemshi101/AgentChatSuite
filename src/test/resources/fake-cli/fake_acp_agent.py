@@ -3,7 +3,7 @@ A stand-in for an ACP agent (`agent acp`, `agy acp`), for AcpSessionTest, using 
 docs/PROTOCOL-acp.md. It records every message it receives in received.jsonl next to this script. Its own requests
 use ids from 0, as Cursor's do, so ids clash with the client's on purpose.
 
-- initialize: loadSession, no resume; session/new: session "fake-1" in mode "agent"
+- initialize: loadSession, no resume; session/new: session "fake-1" in mode "agent", with models Auto and Fast
 - session/load: replays one user message and one reply (the client should drop them), then answers
 - session/set_mode, session/set_model, session/set_config_option: {} (set_mode also sends current_mode_update)
 - a prompt, by its text:
@@ -122,7 +122,8 @@ for line in sys.stdin:
             update({"sessionUpdate": "user_message_chunk", "content": {"type": "text", "text": "earlier"}})
             update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "replayed"}})
         modes = {"currentModeId": "agent", "availableModes": [{"id": "agent", "name": "Agent"}, {"id": "plan", "name": "Plan"}, {"id": "ask", "name": "Ask"}]}
-        respond(rid, {"sessionId": SESSION, "modes": modes} if method == "session/new" else {"modes": modes})
+        models = {"currentModelId": "default[]", "availableModels": [{"modelId": "default[]", "name": "Auto"}, {"modelId": "fast[]", "name": "Fast"}]}
+        respond(rid, {"sessionId": SESSION, "modes": modes, "models": models} if method == "session/new" else {"modes": modes, "models": models})
     elif method == "session/set_mode":
         update({"sessionUpdate": "current_mode_update", "currentModeId": params.get("modeId")})
         respond(rid, {})
