@@ -20,6 +20,9 @@ sealed interface AgentEvent {
     /** The last conversation message the agent reported: where a new message would fork from. */
     data class ForkPoint(val id: String) : AgentEvent
 
+    /** The point just before the user's latest message, to fork at for editing or retrying it (ACP cursors). */
+    data class MessageCursor(val id: String) : AgentEvent
+
     /** The agent's permission mode, in the agent's own terms (Claude: `--permission-mode` values). */
     data class ModeReported(val mode: String) : AgentEvent
 

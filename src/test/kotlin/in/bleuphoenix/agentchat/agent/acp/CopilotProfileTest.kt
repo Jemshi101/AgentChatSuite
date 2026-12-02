@@ -38,6 +38,20 @@ class CopilotProfileTest {
     }
 
     @Test
+    fun `modes are Copilot's URL ids, and never autopilot`() {
+        val modes = `in`.bleuphoenix.agentchat.agent.PermissionMode.CHOICES
+        assertEquals("https://agentclientprotocol.com/protocol/session-modes#plan", CopilotProfile.modeFor(modes.first { it.id == "plan" }))
+        modes.filter { it.id != "plan" }.forEach { assertEquals(it.id, CopilotProfile.AGENT, CopilotProfile.modeFor(it)) }
+        assertEquals(CopilotProfile.AGENT, CopilotProfile.buildMode(true))
+    }
+
+    @Test
+    fun `its plan file is in the session's state folder`() {
+        assertTrue(CopilotProfile.isPlanFile("/Users/me/.copilot/session-state/5fdde1ce-e38c/plan.md"))
+        assertFalse(CopilotProfile.isPlanFile("/Users/me/project/plan.md"))
+    }
+
+    @Test
     fun `the sign-in names the account when it says so`() {
         assertEquals("octocat", CopilotProfile.accountIn("Signed in as octocat"))
         assertEquals("octocat", CopilotProfile.accountIn("✓ Logged in to GitHub as @octocat."))

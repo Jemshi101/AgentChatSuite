@@ -36,6 +36,7 @@ class Recorder:
         self.pending = {}  # id -> threading.Event, result stored in self.responses
         self.responses = {}
         self.terminals = {}
+        self.cursors = []  # cursor_update ids, in order
         self.proc = subprocess.Popen(
             command, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.stderr,
             text=True, encoding="utf-8", bufsize=1,
@@ -71,7 +72,10 @@ class Recorder:
                 self.responses[msg["id"]] = msg
                 self.pending.pop(msg["id"]).set()
             elif msg.get("method") == "session/update":
-                self._print_update(msg.get("params", {}).get("update", {}))
+                update = msg.get("params", {}).get("update", {})
+                if update.get("sessionUpdate") == "cursor_update":
+                    self.cursors.append(update.get("cursorId"))
+                self._print_update(update)
         for event in list(self.pending.values()):
             event.set()
 
@@ -214,6 +218,10 @@ def main():
     parser.add_argument("--timeout", type=float, default=300, help="seconds to wait for each response")
     parser.add_argument("--mode", help="session/set_mode to this mode id before the prompts")
     parser.add_argument("--model", help="session/set_model to this model id before the prompts")
+    parser.add_argument("--client-capabilities", metavar="JSON", default="{}",
+                        help="more clientCapabilities for initialize, merged in, e.g. '{\"session\": {\"cursors\": {}}}'")
+    parser.add_argument("--fork", metavar="CURSOR_ID",
+                        help="after the prompts, session/fork at this cursor (or 'last' for the last cursor_update's), then prompt again")
     parser.add_argument("--config", action="append", default=[], metavar="ID=VALUE",
                         help="session/set_config_option before the prompts (repeatable)")
     parser.add_argument("--load", metavar="SESSION_ID", help="session/load this session instead of session/new")
@@ -231,7 +239,8 @@ def main():
     try:
         init = recorder.request("initialize", {
             "protocolVersion": PROTOCOL_VERSION,
-            "clientCapabilities": {"fs": {"readTextFile": True, "writeTextFile": True}, "terminal": not args.no_terminal},
+            "clientCapabilities": {"fs": {"readTextFile": True, "writeTextFile": True}, "terminal": not args.no_terminal,
+                                   **json.loads(args.client_capabilities)},
             "clientInfo": {"name": "agentchat-recorder", "title": "Agent Chat Suite recorder", "version": "0.1.0"},
         }, timeout=60)
         print(f"initialize: protocol {init.get('protocolVersion')}, agent {json.dumps(init.get('agentInfo'))}", file=sys.stderr)
@@ -258,6 +267,15 @@ def main():
                              timeout=60)
             print(f"session/set_config_option: {config_id}={value}", file=sys.stderr)
         for text in args.prompt:
+            print(f"\n>>> {text}", file=sys.stderr)
+            result = recorder.request("session/prompt", {"sessionId": session_id, "prompt": [{"type": "text", "text": text}]})
+            print(f"\n<<< stopReason: {result.get('stopReason')}", file=sys.stderr)
+        if args.fork:
+            cursor = recorder.cursors[-1] if args.fork == "last" else args.fork
+            forked = recorder.request("session/fork", {"sessionId": session_id, "cwd": cwd, "mcpServers": [], "cursorId": cursor}, timeout=120)
+            session_id = forked["sessionId"]
+            print(f"session/fork at {cursor}: {session_id}", file=sys.stderr)
+            text = "What have I asked you so far in this chat? List my messages."
             print(f"\n>>> {text}", file=sys.stderr)
             result = recorder.request("session/prompt", {"sessionId": session_id, "prompt": [{"type": "text", "text": text}]})
             print(f"\n<<< stopReason: {result.get('stopReason')}", file=sys.stderr)

@@ -115,6 +115,7 @@ class ChatEventReducer(
             AgentEvent.SessionStarted -> onSessionStarted()
             AgentEvent.ConversationReset -> onConversationReset()
             is AgentEvent.ForkPoint -> lastMessageUuid = event.id
+            is AgentEvent.MessageCursor -> state.items.lastOrNull { it is UserItem }?.let { (it as UserItem).forkPoint = event.id }
             is AgentEvent.ModeReported -> state.mode = PermissionMode.reported(state.mode, event.mode)
             is AgentEvent.ModelReported -> onModel(event.model)
             is AgentEvent.ModelsReported -> {

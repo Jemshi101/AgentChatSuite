@@ -97,7 +97,7 @@ class AcpSession(
         val started = AcpConnection(commandLine, this)
         connection = started
         try {
-            val init = started.call("initialize", initializeParams(), START_SECONDS).asJsonObject
+            val init = started.call("initialize", initializeParams(profile.clientCapabilities), START_SECONDS).asJsonObject
             val capabilities = init.obj("agentCapabilities") ?: JsonObject()
             val session = startSession(started, capabilities)
             agentMode = session?.obj("modes")?.str("currentModeId")
@@ -174,6 +174,8 @@ class AcpSession(
 
     override fun sendUserMessage(text: String, images: List<Pair<String, String>>) {
         val started = ensureStarted()
+        // An edited or retried message continues from a copy of the chat that ends just before it.
+        pendingFork?.let { fork(started, it) }
         val prompt = JsonArray().apply {
             images.forEach { (mediaType, data) ->
                 add(JsonObject().apply {
@@ -414,16 +416,51 @@ class AcpSession(
         return true
     }
 
-    override val canForkAtMessage = false
+    override val canForkAtMessage get() = profile.forksAtMessages
 
-    /** ACP can't fork at a message; starting over (null) begins a new session. */
+    /** A message can be gone back to at its cursor, or before the first message (a new session). */
+    override fun canForkAt(point: String?, first: Boolean) = profile.forksAtMessages && (point != null || first)
+
+    // The cursor the next message forks the session at (forkAt), for an agent that forks at messages.
+    @Volatile
+    private var pendingFork: String? = null
+
+    /**
+     * Starting over (null) begins a new session. An agent that forks at messages (Codex) forks at [uuid], its cursor,
+     * with the next message; others can't go back to a message, and the chat continues as it is.
+     */
     override fun forkAt(uuid: String?) {
-        if (uuid != null) {
+        if (uuid == null) {
+            restart()
+            sessionId = null
+            pendingFork = null
+            return
+        }
+        if (!profile.forksAtMessages) {
             LOG.info("${profile.displayName} can't continue from an earlier message; the chat continues as it is")
             return
         }
-        restart()
-        sessionId = null
+        pendingFork = uuid
+    }
+
+    /** `session/fork` at [cursor]: the chat continues in the copy, which ends just before that message. */
+    private fun fork(started: AcpConnection, cursor: String) {
+        val params = JsonObject().apply {
+            addProperty("sessionId", sessionId)
+            addProperty("cwd", workDir)
+            add("mcpServers", JsonArray())
+            addProperty("cursorId", cursor)
+        }
+        val forked = started.call("session/fork", params, START_SECONDS).asJsonObject
+        sessionId = forked.str("sessionId") ?: throw IOException("${profile.displayName} didn't fork the chat.")
+        pendingFork = null
+        LOG.info("${profile.displayName} forked at $cursor into $sessionId")
+        // The copy is a session of its own: give it the chat's settings.
+        agentMode = forked.obj("modes")?.str("currentModeId")
+        modeOptions.clear()
+        mode?.let { applyMode(started, it) }
+        model?.let { applyModel(started, it) }
+        effort?.let { applyEffort(started, it) }
     }
 
     @Synchronized
@@ -455,7 +492,10 @@ class AcpSession(
         val diffs = update.arr("content")
             ?.mapNotNull { it.takeIf(JsonElement::isJsonObject)?.asJsonObject?.takeIf { c -> c.str("type") == "diff" } }.orEmpty()
         val planDiff = diffs.firstOrNull { diff -> diff.str("path")?.let(profile::isPlanFile) == true }
-        if (planDiff != null && update.str("status") == "completed") planWritten = planDiff.str("newText")
+        // The file as written: Copilot's diff of a revised plan holds only the lines around the change.
+        if (planDiff != null && update.str("status") == "completed") {
+            planWritten = planDiff.str("path")?.let(::File)?.takeIf { it.isFile }?.readText() ?: planDiff.str("newText")
+        }
         val events = translator.update(update).map { event ->
             // The agent's plan file isn't one of the project's changes.
             if (event is AgentEvent.ToolFinished && event.filePath?.let(profile::isPlanFile) == true) event.copy(raw = null) else event
@@ -503,7 +543,8 @@ class AcpSession(
     companion object {
         private val LOG = logger<AcpSession>()
 
-        fun initializeParams() = JsonObject().apply {
+        /** [extra] client capabilities are the profile's own (Codex's `session.cursors`). */
+        fun initializeParams(extra: JsonObject? = null) = JsonObject().apply {
             addProperty("protocolVersion", PROTOCOL_VERSION)
             add("clientCapabilities", JsonObject().apply {
                 add("fs", JsonObject().apply {
@@ -511,6 +552,7 @@ class AcpSession(
                     addProperty("writeTextFile", true)
                 })
                 addProperty("terminal", false)
+                extra?.entrySet()?.forEach { (key, value) -> add(key, value.deepCopy()) }
             })
             // Cursor rejects an initialize without clientInfo.version ("Invalid params").
             add("clientInfo", JsonObject().apply {

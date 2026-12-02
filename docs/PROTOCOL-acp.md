@@ -216,8 +216,8 @@ Logs: `~/.gemini/antigravity-cli/log/acp-*.log`.
 
 ## GitHub Copilot (`copilot --acp`)
 
-CLI 1.0.117 (Homebrew/npm, `/opt/homebrew/bin/copilot`). Not signed in: only the start-up and the CLI's own help are
-recorded so far. The command is `copilot --acp`; there's no `--stdio` flag.
+CLI 1.0.117 (Homebrew/npm, `/opt/homebrew/bin/copilot`). The command is `copilot --acp`; there's no `--stdio` flag.
+First recorded signed out, then signed in with CLI access (below).
 
 `initialize` → `agentInfo: {"name": "Copilot", "title": "Copilot", "version": "1.0.117"}` and:
 
@@ -253,10 +253,26 @@ Signed in (2026-12-02) with an account that has no Copilot CLI access, `session/
 "403 unauthorized: not authorized to use this Copilot feature" (`data.category: "permission_denied"`): the account needs
 a Copilot plan, or its organization's policy has the CLI off.
 
-Still to record, with an account that may use the CLI: the session's modes and models, how plans and to-dos arrive,
-permission options, the edit `diff` content, and `-p --output-format json`'s shape. Until then `CopilotProfile`
-guesses the mode ids and reads print mode as plain text, and Copilot isn't in the agent picker
-(`runIde -Pagent=copilot` tries it).
+With CLI access (recorded 2026-12-02 with `tools/acp_record.py`):
+
+- **Session**: `session/new` returns `modes` and the same as `configOptions`: `mode` (ids are URLs,
+  `https://agentclientprotocol.com/protocol/session-modes#agent`, `#plan`, `#autopilot`), `model` (this account offers
+  only `auto`) and `allow_all` (`off`, `auto`, `on`). Then `available_commands_update`, `session_info_update` and
+  `usage_update` (context use) arrive. Request ids are numbers.
+- **Modes**: `CopilotProfile` uses `#agent` and `#plan`, never `#autopilot`, which runs everything without asking; the
+  plugin answers for its own auto modes.
+- **Edits**: Copilot edits with `apply_patch` and asks first: `session/request_permission` "Update file", options
+  `allow_once`, `allow_always`, `reject_once`, `rawInput: {fileName, diff}` (a git unified diff). The completed call's
+  `diff` content holds only the lines around the change, not the whole file, so the translator puts `newText` back to
+  `oldText` in the file as it is now to get the review baseline (a `diff` whose `newText` is the whole file, as
+  Cursor's and Antigravity's, is taken as it is).
+- **Commands**: an `execute` call's text ends with `<shellId: N completed with exit code X>`, and `rawOutput` has
+  `{contents: [{type: "shell_exit", exitCode}]}`; the suffix is dropped and the exit code kept.
+- **Plan mode**: Copilot writes its plan to `~/.copilot/session-state/<session>/plan.md` with `apply_patch` (no
+  permission asked), sends the to-dos as ACP `plan` updates, and ends the turn with a chat message ("Plan saved to
+  plan.md…"). There's no plan request: as with Antigravity, the plugin shows the file as a plan card when the turn
+  ends, read from disk since a revised plan's `diff` is only a window.
+- **Print mode** (Edit with…, Apply, commit messages): `copilot -p <prompt>` read as plain text.
 
 ## OpenAI Codex (`codex-acp`)
 
@@ -277,7 +293,14 @@ server too.
 plus `_meta.steering.supported: true` (messages while it works). `authMethods`: `api-key` (OpenAI) and `chat-gpt`.
 Not signed in, `session/new` fails with `{"code": -32000, "message": "Authentication required"}`.
 
-Session `fork` and `title` would let the chat edit an earlier message and rename chats; not used yet.
+**Going back to a message.** A client that adds `"session": {"cursors": {}}` to its `clientCapabilities` gets, as
+each message's turn starts (from the second message on), `{"sessionUpdate": "cursor_update", "cursorId":
+"before:<turn id>", "capabilities": {"fork": {}}, "anchor": {"type": "agent_message", "messageId", "position":
+"after"}}`. `session/fork {"sessionId", "cwd", "mcpServers", "cursorId"}` returns a new session that ends just before
+that message (asked "what did I ask you?" after forking at the third of three messages, it named the first two).
+The chat's Edit and Retry use it; a reopened chat's earlier messages have no cursor. (`_session/rewind`, which cuts
+the same session, needs a JetBrains-specific capability; not used. `session/set_title` would rename chats; not used
+yet.)
 
 ### Start-up
 
@@ -333,16 +356,16 @@ From the codex CLI:
 
 ## Across agents so far
 
-| | Cursor | Antigravity | Codex |
-|---|---|---|---|
-| Writes files and runs commands | itself | itself | itself |
-| Review baseline | whole-file `diff` on the completed edit | the same | snippet `diff`s when the edit starts |
-| Asks before edits | no (allowlist) | yes, in `default` mode | no (sandbox modes) |
-| Permission options | once, always, reject | allow, deny | allow once, reject once |
-| Modes | `agent`, `plan`, `ask` | `default`, `accept-edits`, `auto`, `plan` | `read-only`, `workspace-write`, `agent`, `agent-full-access` |
-| Effort | inside the model id | `thought_level` config option | `reasoning_effort` config option |
-| Plan approval | `cursor/create_plan` request | chat reply after `implementation_plan.md` | "Implement this plan?" permission request |
-| To-dos | ACP `plan` updates | `update_steps` tool call | not seen |
-| Context usage | not reported | `usage_update` | `usage_update` |
-| Request ids | numbers, starting at 0 | strings | numbers |
-| `session/list` | filtered by `cwd` | every folder | filtered by the resolved `cwd` |
+| | Cursor | Antigravity | Codex | Copilot |
+|---|---|---|---|---|
+| Writes files and runs commands | itself | itself | itself | itself |
+| Review baseline | whole-file `diff` on the completed edit | the same | snippet `diff`s when the edit starts | partial `diff` on the completed edit, put back into the file |
+| Asks before edits | no (allowlist) | yes, in `default` mode | no (sandbox modes) | yes, in `#agent` mode |
+| Permission options | once, always, reject | allow, deny | allow once, reject once | once, always, reject |
+| Modes | `agent`, `plan`, `ask` | `default`, `accept-edits`, `auto`, `plan` | `read-only`, `workspace-write`, `agent`, `agent-full-access` | `…#agent`, `…#plan`, `…#autopilot` |
+| Effort | inside the model id | `thought_level` config option | `reasoning_effort` config option | not offered |
+| Plan approval | `cursor/create_plan` request | chat reply after `implementation_plan.md` | "Implement this plan?" permission request | chat reply after its session's `plan.md` |
+| To-dos | ACP `plan` updates | `update_steps` tool call | not seen | ACP `plan` updates |
+| Context usage | not reported | `usage_update` | `usage_update` | `usage_update` |
+| Request ids | numbers, starting at 0 | strings | numbers | numbers |
+| `session/list` | filtered by `cwd` | every folder | filtered by the resolved `cwd` | filtered by `cwd` (live test) |

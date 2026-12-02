@@ -540,6 +540,12 @@ class ChatPanel(
             reducer.addNotice("${backend.displayName} can't go back to an earlier message. Send a new message instead.", isError = false)
             return false
         }
+        val first = state.items.firstOrNull { it is UserItem } === item
+        if (!session.canForkAt(item.forkPoint, first)) {
+            // A reopened chat's messages have no cursor to go back to; a new session would lose the conversation.
+            reducer.addNotice("${backend.displayName} can only go back to messages sent since this chat was opened.", isError = false)
+            return false
+        }
         if (state.busy) {
             reducer.addNotice("Wait for the agent to finish, or stop it, first.", isError = false)
             return false

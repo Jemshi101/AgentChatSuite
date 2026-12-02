@@ -7,6 +7,8 @@ use ids from 0, as Cursor's do, so ids clash with the client's on purpose.
 - session/load: replays a user message (in two chunks), an edit and a reply, then answers
 - session/list: this folder's session and one from another folder
 - signed out (a file named `signed-out` next to this script): session/new and session/load fail as Antigravity's do
+- a client announcing `session.cursors` gets codex-acp's `cursor_update` before each message after the first;
+  session/fork answers with a new session "fork-N"
 - session/set_mode, session/set_model, session/set_config_option: {} (set_mode also sends current_mode_update)
 - a prompt, by its text:
   - "EDIT <path>": changes "old" to "new" in that file, reported as an edit with a whole-file diff
@@ -24,6 +26,9 @@ SESSION = "fake-1"
 next_id = [0]
 waiting = {}   # our request id -> callback(result)
 held = []      # prompt ids held by WAIT
+cursors = [False]  # whether the client asked for cursors (session.cursors)
+prompts = [0]      # prompts so far
+forks = [0]        # session/fork calls so far
 
 
 def record(msg):
@@ -147,7 +152,12 @@ for line in sys.stdin:
         if callback:
             threading.Thread(target=callback, args=(msg.get("result", {}),), daemon=True).start()
     elif method == "initialize":
-        respond(rid, {"protocolVersion": 1, "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"list": {}}}, "authMethods": []})
+        # Like codex-acp: a client that announces session.cursors gets a cursor before each message after the first.
+        cursors[0] = "cursors" in (params.get("clientCapabilities", {}).get("session") or {})
+        respond(rid, {"protocolVersion": 1, "agentCapabilities": {"loadSession": True, "sessionCapabilities": {"list": {}, "fork": {}}}, "authMethods": []})
+    elif method == "session/fork":
+        forks[0] += 1
+        respond(rid, {"sessionId": f"fork-{forks[0]}", "modes": {"currentModeId": "agent", "availableModes": []}})
     elif method in ("session/new", "session/load") and os.path.exists(os.path.join(HERE, "signed-out")):
         send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32000, "message": "Authentication required"}})
     elif method in ("session/new", "session/load"):
@@ -171,6 +181,10 @@ for line in sys.stdin:
             {"sessionId": "elsewhere", "cwd": "/somewhere/else", "title": "Other project", "updatedAt": "2026-12-01T12:00:00Z"}]})
     elif method == "session/prompt":
         text = "".join(block.get("text", "") for block in params.get("prompt", []) if block.get("type") == "text")
+        prompts[0] += 1
+        if cursors[0] and prompts[0] > 1:
+            update({"sessionUpdate": "cursor_update", "cursorId": f"before:turn-{prompts[0]}", "capabilities": {"fork": {}},
+                    "anchor": {"type": "agent_message", "messageId": f"msg-{prompts[0] - 1}", "position": "after"}})
         threading.Thread(target=prompt, args=(rid, text), daemon=True).start()
     elif method == "session/cancel":
         while held:

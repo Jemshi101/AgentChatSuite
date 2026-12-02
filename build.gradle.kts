@@ -65,7 +65,7 @@ intellijPlatform {
         changeNotes = recentNotes("""
             <ul>
               <li>0.1.0: First version of Agent Chat Suite, based on Claude Chat Suite 2.53.1, with Cursor,
-                  Antigravity and OpenAI Codex in preview beside Claude Code, through the Agent Client Protocol: chat, permission
+                  Antigravity, OpenAI Codex and GitHub Copilot in preview beside Claude Code, through the Agent Client Protocol: chat, permission
                   prompts, review of every edit, modes, plans, each agent's own models, history, sign-in, Edit with…,
                   Apply and commit messages. Pick the agent per chat in the message box; the MCP, Commands and Rules
                   pages show each agent's own files. Its own plugin ID, tool window, actions, settings and MCP keys,
@@ -89,8 +89,8 @@ intellijPlatform {
 /** The listing shows the latest [count] versions' notes. */
 fun recentNotes(all: String, count: Int = 8): String {
     val items = Regex("<li>.*?</li>", RegexOption.DOT_MATCHES_ALL).findAll(all).map { it.value }.toList()
-    // TODO: link the new repository's GitHub Releases once it exists.
-    return "<ul>\n" + items.take(count).joinToString("\n") + "\n</ul>\n"
+    return "<ul>\n" + items.take(count).joinToString("\n") + "\n</ul>\n" +
+        "<p>All versions: <a href=\"https://github.com/Jemshi101/AgentChatSuite/releases\">GitHub Releases</a>.</p>\n"
 }
 
 // Sandbox runs for manual and scripted checks:

@@ -48,6 +48,35 @@ class AcpLiveTest : BasePlatformTestCase() {
 
     fun `test OpenAI Codex answers, and its edit can be reviewed`() = live("codex", CodexProfile)
 
+    /** Edit or Retry on a message: Codex forks the chat at the cursor before it, so it forgets that message. */
+    fun `test OpenAI Codex goes back to an earlier message`() {
+        if ("codex" !in agents) return
+        val dir = Files.createTempDirectory("acp-live-codex-fork").toFile()
+        val session = AcpSession(CodexProfile, dir.path, object : AgentSession.Listener {
+            override fun onEvents(events: List<AgentEvent>) = synchronized(this@AcpLiveTest.events) { this@AcpLiveTest.events += events }.let { }
+            override fun onExit(exitCode: Int, stderr: String) = Unit
+        })
+        Disposer.register(testRootDisposable, session)
+        try {
+            session.setEffort("low")
+            listOf("apple", "banana", "cherry").forEachIndexed { i, word ->
+                session.sendUserMessage("Remember the word $word. Reply with just: ok", emptyList())
+                awaitTurn(i + 1)
+            }
+            val cursor = snapshot().filterIsInstance<AgentEvent.MessageCursor>().last().id
+            session.forkAt(cursor)
+            session.sendUserMessage("Which words have I asked you to remember? Reply with just the words.", emptyList())
+            awaitTurn(4)
+            val reply = snapshot().filterIsInstance<AgentEvent.TextDelta>().joinToString("") { it.text }.substringAfterLast("ok")
+            println("[codex] after the fork: $reply")
+            assertTrue(reply, "apple" in reply.lowercase() && "banana" in reply.lowercase())
+            assertFalse("cherry was after the fork point: $reply", "cherry" in reply.lowercase())
+        } finally {
+            Disposer.dispose(session)
+            dir.deleteRecursively()
+        }
+    }
+
     /** `-Pagentchat.liveAcp=copilot-signed-out`: before `copilot login`, a chat asks to sign in. */
     fun `test GitHub Copilot asks to sign in when it isn't`() = signedOut("copilot", CopilotProfile, "copilot login")
 

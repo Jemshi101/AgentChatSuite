@@ -10,11 +10,13 @@ import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
 
 /** The agents the plugin offers, Claude Code first (and the default for an unknown id). */
 object AgentBackends {
-    val ALL: List<AgentBackend> =
-        listOf(ClaudeBackend, AcpBackend(CursorProfile), AcpBackend(AntigravityProfile), AcpBackend(CodexProfile))
+    val ALL: List<AgentBackend> = listOf(
+        ClaudeBackend,
+        AcpBackend(CursorProfile),
+        AcpBackend(AntigravityProfile),
+        AcpBackend(CodexProfile),
+        AcpBackend(CopilotProfile),
+    )
 
-    /** Agents prepared but not yet tried signed in: not in the picker, reachable by id (`runIde -Pagent=copilot`). */
-    private val UNTRIED: List<AgentBackend> = listOf(AcpBackend(CopilotProfile))
-
-    fun byId(id: String?): AgentBackend = (ALL + UNTRIED).firstOrNull { it.id == id } ?: ClaudeBackend
+    fun byId(id: String?): AgentBackend = ALL.firstOrNull { it.id == id } ?: ClaudeBackend
 }

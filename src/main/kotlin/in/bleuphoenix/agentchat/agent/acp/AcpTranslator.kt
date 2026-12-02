@@ -89,6 +89,10 @@ class AcpTranslator(
                     SlashCommand(command.str("name").orEmpty(), command.str("description").orEmpty(), command.obj("input")?.str("hint").orEmpty())
                 },
             )
+            // Codex announces, as each message's turn starts, a cursor to fork the session at just before it.
+            "cursor_update" -> if (!replaying && update.obj("capabilities")?.obj("fork") != null) {
+                update.str("cursorId")?.let { out += AgentEvent.MessageCursor(it) }
+            }
             "usage_update" -> {
                 update.long("size")?.let { contextWindow = it }
                 update.long("used")?.let { out += AgentEvent.ContextUsed(it) }
@@ -139,10 +143,20 @@ class AcpTranslator(
             meta.obj("terminal_output_delta")?.str("data")?.let(tool.output::append)
             meta.obj("terminal_exit")?.long("exit_code")?.let { tool.exitCode = it.toInt() }
         }
-        update.obj("rawOutput")?.long("exit_code")?.let { tool.exitCode = it.toInt() }
+        update.obj("rawOutput")?.let { raw ->
+            raw.long("exit_code")?.let { tool.exitCode = it.toInt() }
+            // Copilot's: {contents: [{type: shell_exit, exitCode}]}.
+            raw.arr("contents").orEmpty().firstOrNull { it.str("type") == "shell_exit" }?.long("exitCode")
+                ?.let { tool.exitCode = it.toInt() }
+        }
         if (done && !tool.finished) {
             tool.finished = true
-            val text = resultText(update).ifEmpty { tool.output.toString().trimEnd() }
+            var text = resultText(update).ifEmpty { tool.output.toString().trimEnd() }
+            // Copilot ends a command's output with "<shellId: N completed with exit code X>".
+            SHELL_EXIT.find(text)?.let { m ->
+                if (tool.exitCode == null) tool.exitCode = m.groupValues[1].toIntOrNull()
+                text = text.removeRange(m.range).trimEnd()
+            }
             val isError = status == "failed" || (tool.kind == "execute" && tool.exitCode?.let { it != 0 } == true)
             val diff = diff(update)
             if (diff == null && tool.hunks.isNotEmpty() && !replaying) {
@@ -152,12 +166,7 @@ class AcpTranslator(
                 }
                 return
             }
-            val raw = diff?.takeUnless { replaying }?.let { d ->
-                JsonObject().apply {
-                    val old = d.str("oldText")
-                    if (old == null) addProperty("type", "create") else addProperty("originalFile", old)
-                }
-            }
+            val raw = diff?.takeUnless { replaying }?.let(::completedBefore)
             out += AgentEvent.ToolFinished(
                 id = id,
                 text = text,
@@ -166,6 +175,18 @@ class AcpTranslator(
                 filePath = diff?.str("path"),
             )
         }
+    }
+
+    /**
+     * The review baseline from a finished edit's [diff]: Cursor's and Antigravity's hold the whole file, Copilot's only
+     * the lines around the change. When `newText` isn't the whole file now, it's put back to `oldText` in the file.
+     */
+    private fun completedBefore(diff: JsonObject): JsonObject {
+        val old = diff.str("oldText") ?: return JsonObject().apply { addProperty("type", "create") }
+        val new = diff.str("newText").orEmpty()
+        val now = diff.str("path")?.let(readFile)
+        val before = if (now == null || now == new || new.isEmpty() || new !in now) old else now.replaceFirst(new, old)
+        return JsonObject().apply { addProperty("originalFile", before) }
     }
 
     /**
@@ -355,5 +376,7 @@ class AcpTranslator(
         /** [key]'s array; null when it's missing or not an array (`content` is an object in message chunks). */
         internal fun JsonObject.arr(key: String): JsonArray? = get(key)?.takeIf { it.isJsonArray }?.asJsonArray
         private fun JsonObject.long(key: String): Long? = get(key)?.takeIf { it.isJsonPrimitive }?.asLong
+
+        private val SHELL_EXIT = Regex("""\s*<shellId: \S+ completed with exit code (-?\d+)>\s*$""")
     }
 }

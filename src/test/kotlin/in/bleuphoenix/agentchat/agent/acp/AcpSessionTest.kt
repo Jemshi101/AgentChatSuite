@@ -25,7 +25,10 @@ class AcpSessionTest : BasePlatformTestCase() {
     private var exits = 0
 
     /** Cursor's plan request and Antigravity's plan file, so both plan flows can be tried with one fake. */
-    private class FakeProfile(private val launcher: String) : AcpProfile("fake", "Fake") {
+    /** [forks]: like Codex, asks for cursors and forks at them. */
+    private class FakeProfile(private val launcher: String, private val forks: Boolean = false) : AcpProfile("fake", "Fake") {
+        override val clientCapabilities = if (forks) CodexProfile.clientCapabilities else null
+        override val forksAtMessages = forks
         override fun executable() = launcher
         override val arguments = emptyList<String>()
         override val installHint = "Install it."
@@ -151,6 +154,47 @@ class AcpSessionTest : BasePlatformTestCase() {
         assertEquals("implement_plan", answers().single().getAsJsonObject("outcome").get("optionId").asString)
         assertEquals("Built.", events.filterIsInstance<AgentEvent.TextDelta>().joinToString("") { it.text })
         assertEquals(AgentEvent.ModeReported("default"), events.filterIsInstance<AgentEvent.ModeReported>().single())
+    }
+
+    fun `test an agent that doesn't fork can't go back to a message, and gets no cursors`() {
+        session.sendUserMessage("hello", emptyList())
+        awaitTurns(1)
+        session.sendUserMessage("again", emptyList())
+        awaitTurns(2)
+
+        assertFalse(session.canForkAtMessage)
+        assertTrue("no cursors without asking for them", events.none { it is AgentEvent.MessageCursor })
+    }
+
+    fun `test editing a message forks the session at its cursor (Codex)`() {
+        val launcher = File(dir, "fake-agent").path
+        val forking = AcpSession(FakeProfile(launcher, forks = true), dir.path, object : AgentSession.Listener {
+            override fun onEvents(events: List<AgentEvent>) {
+                this@AcpSessionTest.events += events
+            }
+            override fun onExit(exitCode: Int, stderr: String) = Unit
+        })
+        Disposer.register(testRootDisposable, forking)
+
+        forking.sendUserMessage("first", emptyList())
+        awaitTurns(1)
+        forking.sendUserMessage("second", emptyList())
+        awaitTurns(2)
+        val cursor = events.filterIsInstance<AgentEvent.MessageCursor>().single().id
+        assertEquals("before:turn-2", cursor)
+        assertTrue(forking.canForkAt(cursor, first = false))
+        assertFalse("a message without a cursor can't be gone back to", forking.canForkAt(null, first = false))
+        assertTrue("the first message can: a new session", forking.canForkAt(null, first = true))
+
+        forking.forkAt(cursor)
+        forking.sendUserMessage("second, edited", emptyList())
+        awaitTurns(3)
+
+        val fork = received("session/fork").single().getAsJsonObject("params")
+        assertEquals("fake-1", fork.get("sessionId").asString)
+        assertEquals(cursor, fork.get("cursorId").asString)
+        assertEquals("the edited message goes to the copy", "fork-1", promptSession(received("session/prompt").last()))
+        assertEquals("fork-1", forking.sessionId)
     }
 
     fun `test allowing a permission request picks allow once`() {

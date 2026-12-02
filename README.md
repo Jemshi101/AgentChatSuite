@@ -15,15 +15,15 @@ Not made by or affiliated with Anthropic, Cursor, GitHub, Google or OpenAI.
 | Cursor | `agent acp` (Agent Client Protocol, see `docs/PROTOCOL-acp.md`) | Preview |
 | Antigravity | `agy acp` (ACP, Antigravity CLI 1.5.0+) | Preview |
 | OpenAI Codex | `codex-acp` adapter over `codex app-server` (ACP) | Preview |
-| GitHub Copilot | `copilot --acp` (ACP, public preview) | Prepared, to be tried with an account that has Copilot CLI access |
+| GitHub Copilot | `copilot --acp` (ACP, public preview) | Preview |
 
 Pick the agent for each new chat in its message box, or the default in **Settings → Tools → Agent Chat Suite → New
 Chats → Agent**. The plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Features
 
-For every agent, where the agent allows it (Claude Code has all of them; effort, compaction, editing an earlier
-message and background tasks are Claude's):
+For every agent, where the agent allows it (Claude Code has all of them; editing an earlier message works with Claude
+and Codex; effort with Claude, Antigravity and Codex; compaction and background tasks are Claude's):
 
 - Chats in tabs, with history, slash commands, `@` file context, screenshots, model and effort pickers and queued
   messages.
@@ -51,11 +51,42 @@ and a Java to start Gradle. The code compiles with JDK 21.
 ```bash
 ./gradlew buildPlugin        # → build/distributions/AgentChat-<version>.zip
 ./gradlew test               # unit and headless platform tests (macOS: they use /bin/sh and /usr/bin/python3)
-./gradlew test --tests '*AcpLiveTest*' -Pagentchat.liveAcp=cursor,antigravity   # against the real, signed-in agents
-./gradlew runIde -Pagent=cursor                                                   # new chats with Cursor (or antigravity)
+./gradlew test --tests '*AcpLiveTest*' -Pagentchat.liveAcp=cursor,antigravity,codex,copilot   # the real, signed-in agents
+./gradlew runIde -Pagent=cursor      # new chats with Cursor (or antigravity, codex, copilot)
 ./gradlew runIde             # sandboxed Android Studio with the plugin
 ./gradlew verifyPlugin       # Plugin Verifier against the local IDE
 ```
+
+## Publishing
+
+Signing and the Marketplace token come from the environment, never from the repository:
+
+| Variable | What |
+|---|---|
+| `CERTIFICATE_CHAIN_FILE` | Path to the certificate chain (`chain.crt`) |
+| `PRIVATE_KEY_FILE` | Path to the private key (`private.pem`) |
+| `PRIVATE_KEY_PASSWORD` | The key's password |
+| `PUBLISH_TOKEN` | A JetBrains Marketplace token (Marketplace → profile → My Tokens) |
+
+A signing key and certificate can be made once, as in JetBrains'
+[Plugin Signing](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html) guide:
+
+```bash
+openssl genpkey -aes-256-cbc -algorithm RSA -out private_encrypted.pem -pkeyopt rsa_keygen_bits:4096
+openssl rsa -in private_encrypted.pem -out private.pem
+openssl req -key private.pem -new -x509 -days 3650 -out chain.crt
+```
+
+Then:
+
+```bash
+./gradlew clean test buildPlugin verifyPlugin   # everything green, verifier says Compatible
+./gradlew signPlugin                            # → build/distributions/AgentChat-<version>-signed.zip
+./gradlew publishPlugin                         # later versions; the first is uploaded by hand
+```
+
+The Marketplace takes a new plugin's first version only through its website (**Upload plugin**, with the signed zip),
+and reviews it before it's listed. Later versions go up with `publishPlugin`.
 
 ## License
 

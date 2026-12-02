@@ -55,6 +55,12 @@ abstract class AcpProfile(val id: String, val displayName: String) {
     /** The mode a plan is built in. */
     abstract fun buildMode(autoAcceptEdits: Boolean): String
 
+    /** Client capabilities added to `initialize` for this agent only (others may reject fields they don't know). */
+    open val clientCapabilities: JsonObject? = null
+
+    /** Whether it forks a session at a message's cursor (`cursor_update`, `session/fork`), so Edit and Retry work. */
+    open val forksAtMessages: Boolean = false
+
     /** Text appended to the agent's system prompt when a session starts (`systemPrompt`, append mode), or null. */
     open val systemPrompt: String? = null
 
@@ -236,14 +242,23 @@ object CopilotProfile : AcpProfile("copilot", "GitHub Copilot") {
     override val ruleLayout = RuleLayout.COPILOT
     override val oneShot = CopilotOneShot(::executable)
 
-    /** Guessed from `copilot --mode interactive|plan|autopilot`; a wrong id only fails to switch (logged). */
-    override fun modeFor(mode: PermissionMode) = when (mode.id) {
-        "plan" -> "plan"
-        "auto" -> "autopilot"
-        else -> "interactive"
-    }
+    override val modelOption = "model"
 
-    override fun buildMode(autoAcceptEdits: Boolean) = "interactive"
+    /**
+     * Copilot's modes are `…/session-modes#agent`, `#plan` and `#autopilot`. Autopilot runs everything without
+     * asking, so it's never picked: Agent asks before edits and commands, and the plugin answers for the auto modes.
+     */
+    override fun modeFor(mode: PermissionMode) = if (mode.id == "plan") PLAN else AGENT
+
+    override fun buildMode(autoAcceptEdits: Boolean) = AGENT
+
+    /** In Plan, Copilot writes its plan to `~/.copilot/session-state/<session>/plan.md`. */
+    override fun isPlanFile(path: String) =
+        Regex("""[/\\]\.copilot[/\\]session-state[/\\][^/\\]+[/\\]plan\.md$""").containsMatchIn(path)
+
+    private const val MODES = "https://agentclientprotocol.com/protocol/session-modes"
+    const val AGENT = "$MODES#agent"
+    const val PLAN = "$MODES#plan"
 }
 
 /**
@@ -289,6 +304,10 @@ object CodexProfile : AcpProfile("codex", "OpenAI Codex") {
     }
 
     override fun modeOptions(mode: PermissionMode) = mapOf("collaboration_mode" to if (mode.id == "plan") "plan" else "default")
+
+    /** `session.cursors`: the adapter then announces a cursor before each message, which `session/fork` takes. */
+    override val clientCapabilities = JsonObject().apply { add("session", JsonObject().apply { add("cursors", JsonObject()) }) }
+    override val forksAtMessages = true
 
     /** Codex often edits with sed or python; only its apply_patch edits say what changed, for the IDE's review. */
     override val systemPrompt =

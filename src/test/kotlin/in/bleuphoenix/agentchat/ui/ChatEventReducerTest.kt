@@ -69,6 +69,18 @@ class ChatEventReducerTest {
     }
 
     @Test
+    fun `an ACP cursor becomes the fork point of the message whose turn it starts`() {
+        reducer.addUserMessage("first")
+        reducer.apply(AgentEvent.TurnEnded(failed = false))
+        reducer.addUserMessage("second")
+        reducer.apply(AgentEvent.MessageCursor("before:turn-2"))
+
+        val (first, second) = state.items.filterIsInstance<UserItem>()
+        assertEquals(null, first.forkPoint)
+        assertEquals("before:turn-2", second.forkPoint)
+    }
+
+    @Test
     fun `streamed text accumulates and appears on flush`() {
         reducer.addUserMessage("hi")
         event("""{"type":"stream_event","event":{"type":"message_start","message":{"id":"m1"}}}""")

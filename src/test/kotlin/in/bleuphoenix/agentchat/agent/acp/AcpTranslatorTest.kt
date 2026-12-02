@@ -1,11 +1,13 @@
 package `in`.bleuphoenix.agentchat.agent.acp
 
 import com.google.gson.JsonParser
+import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Model lists in the shapes Cursor and Antigravity send with `session/new` (docs/PROTOCOL-acp.md). */
+/** Model lists and tool results in the shapes the agents send (docs/PROTOCOL-acp.md). */
 class AcpTranslatorTest {
 
     private fun json(text: String) = JsonParser.parseString(text).asJsonObject
@@ -47,5 +49,48 @@ class AcpTranslatorTest {
     @Test
     fun `no models, no event`() {
         assertNull(AcpTranslator.models(json("""{"sessionId": "s"}"""), null))
+    }
+
+    private fun finished(translator: AcpTranslator, call: String): AgentEvent.ToolFinished {
+        translator.update(json("""{"sessionUpdate": "tool_call", "toolCallId": "t", "kind": "edit", "title": "Edit", "status": "pending"}"""))
+        return translator.update(json(call)).filterIsInstance<AgentEvent.ToolFinished>().single()
+    }
+
+    @Test
+    fun `Copilot's edit diff is only the lines around it, put back into the whole file`() {
+        val now = "package sample\n\nfun a() = 1\nfun greeting() = \"Hello\"\nfun b() = 2\n"
+        val translator = AcpTranslator(readFile = { now })
+        val done = finished(
+            translator,
+            """{"sessionUpdate": "tool_call_update", "toolCallId": "t", "status": "completed", "content": [
+                 {"type": "diff", "path": "/p/Greeting.kt", "oldText": "fun greeting() = \"Helo\"\n", "newText": "fun greeting() = \"Hello\"\n"}]}""",
+        )
+        assertEquals("package sample\n\nfun a() = 1\nfun greeting() = \"Helo\"\nfun b() = 2\n", done.raw!!.get("originalFile").asString)
+    }
+
+    @Test
+    fun `Cursor's edit diff is the whole file, taken as it is`() {
+        val translator = AcpTranslator(readFile = { "new\n" })
+        val done = finished(
+            translator,
+            """{"sessionUpdate": "tool_call_update", "toolCallId": "t", "status": "completed", "content": [
+                 {"type": "diff", "path": "/p/A.kt", "oldText": "old\n", "newText": "new\n"}]}""",
+        )
+        assertEquals("old\n", done.raw!!.get("originalFile").asString)
+    }
+
+    @Test
+    fun `Copilot's command output loses its shell suffix and gives the exit code`() {
+        val translator = AcpTranslator()
+        translator.update(json("""{"sessionUpdate": "tool_call", "toolCallId": "s", "kind": "execute", "title": "ls", "status": "pending"}"""))
+        val done = translator.update(
+            json(
+                """{"sessionUpdate": "tool_call_update", "toolCallId": "s", "status": "completed",
+                   "content": [{"type": "content", "content": {"type": "text", "text": "nope\n<shellId: 3 completed with exit code 2>"}}],
+                   "rawOutput": {"contents": [{"type": "shell_exit", "exitCode": 2}]}}""",
+            ),
+        ).filterIsInstance<AgentEvent.ToolFinished>().single()
+        assertEquals("nope", done.text)
+        assertTrue(done.isError)
     }
 }

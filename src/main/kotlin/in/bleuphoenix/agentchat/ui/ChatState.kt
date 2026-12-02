@@ -172,14 +172,15 @@ class SlashState(val query: String, val results: List<SlashCommand>, val selecte
 class QueuedMessage(val key: String, val text: String, val attachments: List<Attachment>)
 
 /**
- * A message from the user. [forkPoint] is the last message before it in the CLI's transcript (null for the first),
- * so the conversation can be continued from just before it to edit or retry it.
+ * A message from the user. [forkPoint] is where the conversation can be continued from just before it, to edit or
+ * retry it: the last message before it in Claude's transcript (null for the first), or the cursor an ACP agent
+ * announces once the message's turn starts (Codex's `before:<turn>`).
  */
 class UserItem(
     key: String,
     val text: String,
     val attachments: List<Attachment> = emptyList(),
-    val forkPoint: String? = null,
+    var forkPoint: String? = null,
     /** Sent while Claude was working, for Claude to read at its next step (see ChatPanel.sendNow). */
     val sentWhileWorking: Boolean = false,
 ) : ChatItem(key) {

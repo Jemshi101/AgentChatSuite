@@ -98,7 +98,10 @@ class ListingScreenshotsTest {
 
     /** The agent picker under the message box, showing [id]. */
     private fun ChatState.withAgent(id: String): ChatState = apply {
-        agents = listOf("claude" to "Claude Code", "cursor" to "Cursor", "antigravity" to "Antigravity")
+        agents = listOf(
+            "claude" to "Claude Code", "cursor" to "Cursor", "antigravity" to "Antigravity",
+            "codex" to "OpenAI Codex", "copilot" to "GitHub Copilot",
+        )
         agent = id
         if (id == "cursor") {
             models = cursorModels

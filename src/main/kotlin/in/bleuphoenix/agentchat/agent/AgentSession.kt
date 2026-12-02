@@ -63,8 +63,14 @@ interface AgentSession : Disposable {
      */
     fun forkAt(uuid: String?)
 
-    /** Whether the chat can go back to an earlier message (Edit, Retry): Claude can; ACP agents can't. */
+    /** Whether the chat can go back to an earlier message (Edit, Retry): Claude and Codex can; other ACP agents can't. */
     val canForkAtMessage: Boolean get() = true
+
+    /**
+     * Whether a message with fork point [point] can be gone back to; [first] for the chat's first message (a new
+     * session). Agents that fork at cursors can't go back to a message that has none (a reopened chat's).
+     */
+    fun canForkAt(point: String?, first: Boolean): Boolean = canForkAtMessage
 
     /** Starts the agent again with the next message, continuing the same session (e.g. after signing in). */
     fun restart()
