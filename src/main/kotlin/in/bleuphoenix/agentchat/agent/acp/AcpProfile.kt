@@ -5,6 +5,7 @@ import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSignIn
 import `in`.bleuphoenix.agentchat.agent.AntigravityOneShot
 import `in`.bleuphoenix.agentchat.agent.CliLogin
+import `in`.bleuphoenix.agentchat.agent.CodexOneShot
 import `in`.bleuphoenix.agentchat.agent.CommandFolders
 import `in`.bleuphoenix.agentchat.agent.CopilotOneShot
 import `in`.bleuphoenix.agentchat.agent.CursorOneShot
@@ -237,4 +238,48 @@ object CopilotProfile : AcpProfile("copilot", "GitHub Copilot") {
     }
 
     override fun buildMode(autoAcceptEdits: Boolean) = "interactive"
+}
+
+/**
+ * OpenAI Codex through the `codex-acp` adapter (agentclientprotocol/codex-acp), which runs `codex app-server`. Prepared
+ * from the adapter's start-up handshake and the codex CLI's help (docs/PROTOCOL-acp.md), not yet from a signed-in
+ * session: its modes and plan flow are guesses, so it isn't offered in the agent picker yet
+ * (`./gradlew runIde -Pagent=codex` tries it). The adapter also offers forking and titling sessions, not used yet.
+ */
+object CodexProfile : AcpProfile("codex", "OpenAI Codex") {
+    override fun executable() =
+        firstExecutable("/opt/homebrew/bin/codex-acp", "/usr/local/bin/codex-acp", onPath = listOf("codex-acp"))
+
+    /** The codex CLI itself, for signing in, MCP servers and print mode. */
+    fun codex() = firstExecutable("/opt/homebrew/bin/codex", "/usr/local/bin/codex", onPath = listOf("codex"))
+
+    override val arguments = emptyList<String>()
+    override val installHint =
+        "Install the Codex CLI and its ACP adapter (npm install -g @openai/codex @agentclientprotocol/codex-acp)."
+    override val signInHint = "Run `codex login` in a terminal to sign in to Codex."
+
+    /** `codex login` signs in with ChatGPT in the browser and catches the result itself; `codex login status` says how. */
+    override val signIn = object : AgentSignIn(
+        SignInText("Sign in to Codex", "The Codex CLI isn't signed in on this computer.", "Sign in with ChatGPT", takesCode = false),
+    ) {
+        override fun command(alternative: Boolean) = codex()?.let { listOf(it, "login") }
+        override fun account(workDir: String, output: String) =
+            codex()?.let { runCatching { accountIn(CliLogin.output(listOf(it, "login", "status"), workDir)) }.getOrNull() }
+    }
+
+    /** How `codex login status` says it's signed in ("Logged in using ChatGPT"), or null for "Not logged in". */
+    fun accountIn(status: String): String? = Regex("""Logged in using (.+)""").find(status)?.groupValues?.get(1)?.trim()
+
+    override val mcpStore = CodexMcpStore(::codex)
+    override val ruleLayout = RuleLayout.CODEX
+    override val oneShot = CodexOneShot(::codex)
+
+    /** Guessed until a session's modes are recorded; a wrong id only fails to switch (logged). */
+    override fun modeFor(mode: PermissionMode) = when (mode.id) {
+        "ask" -> "read-only"
+        "auto" -> "full-access"
+        else -> "auto"
+    }
+
+    override fun buildMode(autoAcceptEdits: Boolean) = "auto"
 }

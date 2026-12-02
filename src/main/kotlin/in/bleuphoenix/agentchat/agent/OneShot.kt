@@ -79,6 +79,31 @@ class CopilotOneShot(private val executable: () -> String?) : OneShot {
     override val missing = "Could not find the GitHub Copilot CLI (copilot)."
 }
 
+/**
+ * OpenAI Codex's `codex exec`, the prompt on stdin, in a read-only sandbox and keeping no session. Not yet tried
+ * signed in: it reads the plain text Codex prints as its final message.
+ */
+class CodexOneShot(private val executable: () -> String?) : OneShot {
+    override fun commandLine(workDir: String, prompt: String, model: String?) = executable()?.let { exe ->
+        OneShot.command(
+            listOf(exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--color", "never", "-"),
+            workDir,
+        )
+    }
+
+    override val promptOnStdin = true
+
+    override fun reply(output: String, exitCode: Int, stderr: String, failure: String): String {
+        val text = output.trim()
+        if (exitCode != 0 || text.isEmpty()) {
+            throw IOException("$failure: ${stderr.trim().lines().lastOrNull { it.isNotBlank() } ?: text.ifEmpty { "exit code $exitCode" }}".take(400))
+        }
+        return text
+    }
+
+    override val missing = "Could not find the Codex CLI (codex)."
+}
+
 class AntigravityOneShot(private val executable: () -> String?) : OneShot {
     override fun commandLine(workDir: String, prompt: String, model: String?) = executable()?.let { exe ->
         OneShot.command(listOf(exe, "--output-format", "json", "--disable-slash-commands", "-p=$prompt"), workDir)

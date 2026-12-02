@@ -97,6 +97,19 @@ class RuleLayout(
                 "~/.copilot/copilot-instructions.md and ~/.copilot/instructions for all projects.",
         )
 
+        /**
+         * Codex's documented AGENTS.md discovery (not yet checked against a signed-in session): `~/.codex/AGENTS.md`
+         * for all projects, and AGENTS.md (or AGENTS.override.md) from the repository root down to the working folder.
+         */
+        val CODEX = RuleLayout(
+            userFile = File(home, ".codex/AGENTS.md"),
+            names = listOf("AGENTS.md", "AGENTS.override.md"),
+            folder = null,
+            walkUp = true,
+            note = "Codex reads AGENTS.md (or AGENTS.override.md) in the project and in each folder above it, up to the " +
+                "repository root, and ~/.codex/AGENTS.md for all projects.",
+        )
+
         /** From Antigravity's built-in guide (agy-customizations/docs/rules.md). */
         val ANTIGRAVITY = RuleLayout(
             userFile = File(home, ".gemini/GEMINI.md"),

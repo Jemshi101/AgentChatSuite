@@ -15,7 +15,7 @@ Not made by or affiliated with Anthropic, Cursor, GitHub, Google or OpenAI.
 | Cursor | `agent acp` (Agent Client Protocol, see `docs/PROTOCOL-acp.md`) | Preview |
 | Antigravity | `agy acp` (ACP, Antigravity CLI 1.5.0+) | Preview |
 | GitHub Copilot | `copilot --acp` (ACP, public preview) | Prepared, to be tried signed in |
-| OpenAI Codex | `codex-acp` adapter over `codex app-server` (ACP) | Planned |
+| OpenAI Codex | `codex-acp` adapter over `codex app-server` (ACP) | Prepared, to be tried signed in |
 
 Pick the agent for each new chat in its message box, or the default in **Settings → Tools → Agent Chat Suite → New
 Chats → Agent**. The plan is in [`docs/PLAN.md`](docs/PLAN.md).

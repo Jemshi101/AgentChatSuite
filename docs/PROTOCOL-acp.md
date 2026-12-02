@@ -251,9 +251,44 @@ Still to record, signed in: the session's modes and models, how plans and to-dos
 edit `diff` content, and `-p --output-format json`'s shape. Until then `CopilotProfile` guesses the mode ids and reads
 print mode as plain text, and Copilot isn't in the agent picker (`runIde -Pagent=copilot` tries it).
 
-## OpenAI Codex
+## OpenAI Codex (`codex-acp`)
 
-Installed (Codex CLI 0.172.0 with `codex-acp`), not signed in or recorded yet.
+Codex CLI 0.172.0 and the community adapter `@agentclientprotocol/codex-acp` 2.12.1 (npm; it runs
+`codex app-server`). Not signed in: only the adapter's start-up and the CLI's own help are recorded so far.
+`codex-acp` takes no arguments; `--help` starts the server too.
+
+`initialize` → `agentInfo: {"name": "@agentclientprotocol/codex-acp", "title": "Codex", "version": "2.12.1"}` and:
+
+```json
+{"auth": {"logout": {}, "status": {}}, "providers": {}, "loadSession": true,
+ "promptCapabilities": {"embeddedContext": true, "image": true},
+ "sessionCapabilities": {"resume": {}, "list": {}, "close": {}, "delete": {}, "fork": {}, "options": {}, "title": {},
+                         "additionalDirectories": {}, "systemPrompt": {}},
+ "mcpCapabilities": {"acp": true, "http": true, "sse": false}, "_meta": {"authStatus": {}}}
+```
+
+plus `_meta.steering.supported: true` (messages while it works). `authMethods`: `api-key` (OpenAI) and `chat-gpt`.
+Not signed in, `session/new` fails with `{"code": -32000, "message": "Authentication required"}`.
+
+Session `fork` and `title` would let the chat edit an earlier message and rename chats; not used until recorded.
+
+From the codex CLI:
+
+- **Sign-in**: `codex login` (ChatGPT in the browser; `--device-auth`, or `--with-api-key` from stdin);
+  `codex login status` prints "Logged in using …" or "Not logged in".
+- **MCP servers**: `~/.codex/config.toml` (TOML), changed with `codex mcp add | remove`; `codex mcp list --json`
+  gives `[{"name", "enabled", "transport": {"type": "stdio", "command", "args", "env"} |
+  {"type": "streamable_http", "url", "bearer_token_env_var", "http_headers"}, "auth_status"}]`. `add` takes `--env`,
+  `--url` and `--bearer-token-env-var`, no other headers. Servers are global ("Added global MCP server").
+- **Instructions**: AGENTS.md (or AGENTS.override.md) from the repository root down to the working folder, and
+  `~/.codex/AGENTS.md`, per Codex's documentation; not yet checked here.
+- **Commands**: skills (`~/.codex/skills`), no command files.
+- **Print mode**: `codex exec [-|PROMPT]` reads the prompt from stdin, `--sandbox read-only`, `--ephemeral`,
+  `--json` for JSONL events, `-o` for the last message.
+
+Still to record, signed in: the session's modes and models, plans, permissions, edit content and `codex exec`'s
+output. Until then `CodexProfile` guesses the mode ids and reads print mode as plain text, and Codex isn't in the agent
+picker (`runIde -Pagent=codex` tries it).
 
 ## Across agents so far
 

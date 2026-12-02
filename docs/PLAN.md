@@ -12,7 +12,7 @@ time.
 | Cursor | ACP (JSON-RPC 2.0 over stdio) | `agent acp` | Also has `agent -p --output-format stream-json`. |
 | GitHub Copilot | ACP | `copilot --acp` | Public preview; tolerate unknown fields. Profile prepared from its handshake (`CopilotProfile`); not in the picker until a signed-in session is recorded. |
 | Antigravity | ACP | `agy acp` (`--login` signs in) | Antigravity CLI 1.5.0+. The `agy` that ships with the Antigravity editor (v1.107 here) is the editor launcher, not the agent CLI: detect it and reject it. |
-| OpenAI Codex | ACP through the `codex-acp` adapter | `npx @agentclientprotocol/codex-acp` | The Codex CLI has no ACP mode of its own; the adapter (agentclientprotocol/codex-acp, formerly zed-industries/codex-acp) runs `codex app-server` and translates. Fallback: talk to `codex app-server` (Codex's own JSON-RPC over stdio) directly. |
+| OpenAI Codex | ACP through the `codex-acp` adapter | `codex-acp` (`npm install -g @agentclientprotocol/codex-acp`) | Profile prepared from the adapter's handshake (`CodexProfile`, MCP through `codex mcp`); not in the picker until a signed-in session is recorded. The Codex CLI has no ACP mode of its own; the adapter (agentclientprotocol/codex-acp, formerly zed-industries/codex-acp) runs `codex app-server` and translates. Fallback: talk to `codex app-server` (Codex's own JSON-RPC over stdio) directly. |
 
 Four of the five speak ACP (Codex through its adapter), so one ACP client covers them; Claude keeps its native adapter.
 
