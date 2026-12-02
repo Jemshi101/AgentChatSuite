@@ -22,8 +22,9 @@ enum class RuleKind(val label: String) {
 data class RuleFile(val kind: RuleKind, val file: File, val about: String, val exists: Boolean = true, val loaded: Boolean = true)
 
 /**
- * Where an agent other than Claude Code reads its rules: [userFile] for all projects; [names] in the project and,
- * with [walkUp], in each folder above it up to the repository root; and the files in the project's [folder].
+ * Where an agent other than Claude Code reads its rules: [userFile] and the files in [userFolder] for all projects;
+ * [names] in the project and, with [walkUp], in each folder above it up to the repository root; and the files in the
+ * project's [folder].
  */
 class RuleLayout(
     private val userFile: File?,
@@ -32,6 +33,7 @@ class RuleLayout(
     private val walkUp: Boolean,
     /** What the page says about these files. */
     val note: String,
+    private val userFolder: File? = null,
 ) {
     fun list(workDir: String): List<RuleFile> {
         val start = File(workDir).absoluteFile
@@ -41,6 +43,8 @@ class RuleLayout(
             else if (always) result += RuleFile(kind, file, "Not created yet", exists = false)
         }
         userFile?.let { add(RuleKind.USER, it, always = true) }
+        userFolder?.takeIf { it.isDirectory }?.listFiles { f -> f.isFile && f.extension == "md" }.orEmpty()
+            .sortedBy { it.name }.forEach { add(RuleKind.USER, it) }
         val projectFile = projectFile(start)
         names.forEach { name -> File(start, name).let { add(RuleKind.PROJECT, it, always = it == projectFile) } }
         folder?.let { File(start, it) }?.takeIf { it.isDirectory }?.walkTopDown()
@@ -75,6 +79,22 @@ class RuleLayout(
             walkUp = false,
             note = "Cursor reads the project's AGENTS.md and the rule files in .cursor/rules (.mdc files, whose " +
                 "frontmatter says when each applies). Your rules for all projects are in Cursor's own settings.",
+        )
+
+        /**
+         * What `copilot instruction list` reports: personal `~/.copilot/copilot-instructions.md` and
+         * `~/.copilot/instructions/`; in the repository `.github/copilot-instructions.md`, AGENTS.md, CLAUDE.md,
+         * GEMINI.md and the `.instructions.md` files in `.github/instructions`; AGENTS.md in the working folder.
+         */
+        val COPILOT = RuleLayout(
+            userFile = File(home, ".copilot/copilot-instructions.md"),
+            userFolder = File(home, ".copilot/instructions"),
+            names = listOf(".github/copilot-instructions.md", "AGENTS.md", "CLAUDE.md", "GEMINI.md"),
+            folder = ".github/instructions",
+            walkUp = true,
+            note = "Copilot reads .github/copilot-instructions.md, AGENTS.md, CLAUDE.md, GEMINI.md and " +
+                ".github/instructions/*.instructions.md in the repository, AGENTS.md in the working folder, and your " +
+                "~/.copilot/copilot-instructions.md and ~/.copilot/instructions for all projects.",
         )
 
         /** From Antigravity's built-in guide (agy-customizations/docs/rules.md). */

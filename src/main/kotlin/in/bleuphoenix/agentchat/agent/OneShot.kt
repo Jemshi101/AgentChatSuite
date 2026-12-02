@@ -57,6 +57,28 @@ class CursorOneShot(private val executable: () -> String?) : OneShot {
  * before edits and commands, which a print run can't grant. (Plan mode writes a plan instead of answering.) Its JSON
  * is `{"status", "response", "error"}`.
  */
+/**
+ * GitHub Copilot's `copilot -p <prompt>`. Not yet tried signed in: its JSON output's shape is unknown, so this reads
+ * the plain text reply. Without an allow rule, its non-interactive mode denies every tool, so it can't change files.
+ */
+class CopilotOneShot(private val executable: () -> String?) : OneShot {
+    override fun commandLine(workDir: String, prompt: String, model: String?) = executable()?.let { exe ->
+        OneShot.command(listOf(exe, "-p", prompt, "--output-format", "text", "--no-color"), workDir)
+    }
+
+    override val promptOnStdin = false
+
+    override fun reply(output: String, exitCode: Int, stderr: String, failure: String): String {
+        val text = output.trim()
+        if (exitCode != 0 || text.isEmpty()) {
+            throw IOException("$failure: ${stderr.trim().ifEmpty { text }.ifEmpty { "exit code $exitCode" }.take(300)}")
+        }
+        return text
+    }
+
+    override val missing = "Could not find the GitHub Copilot CLI (copilot)."
+}
+
 class AntigravityOneShot(private val executable: () -> String?) : OneShot {
     override fun commandLine(workDir: String, prompt: String, model: String?) = executable()?.let { exe ->
         OneShot.command(listOf(exe, "--output-format", "json", "--disable-slash-commands", "-p=$prompt"), workDir)

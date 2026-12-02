@@ -6,6 +6,7 @@ import `in`.bleuphoenix.agentchat.agent.AgentSignIn
 import `in`.bleuphoenix.agentchat.agent.AntigravityOneShot
 import `in`.bleuphoenix.agentchat.agent.CliLogin
 import `in`.bleuphoenix.agentchat.agent.CommandFolders
+import `in`.bleuphoenix.agentchat.agent.CopilotOneShot
 import `in`.bleuphoenix.agentchat.agent.CursorOneShot
 import `in`.bleuphoenix.agentchat.agent.Executables
 import `in`.bleuphoenix.agentchat.agent.JsonMcpStore
@@ -186,4 +187,54 @@ object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
 
     override fun isPlanFile(path: String) =
         path.replace('\\', '/').let { it.contains("/antigravity-cli/brain/") && it.endsWith("/implementation_plan.md") }
+}
+
+/**
+ * GitHub Copilot's `copilot --acp`. Prepared from its start-up handshake and its own help (docs/PROTOCOL-acp.md),
+ * not yet from a signed-in session: its modes, models, effort and plan flow are guesses until one is recorded, so it
+ * isn't offered in the agent picker yet (`./gradlew runIde -Pagent=copilot` tries it).
+ */
+object CopilotProfile : AcpProfile("copilot", "GitHub Copilot") {
+    override fun executable() = firstExecutable("/opt/homebrew/bin/copilot", "/usr/local/bin/copilot", onPath = listOf("copilot"))
+    override val arguments = listOf("--acp")
+    override val installHint = "Install the GitHub Copilot CLI (npm install -g @github/copilot)."
+    override val signInHint = "Run `copilot login` in a terminal to sign in to GitHub Copilot."
+
+    /** `copilot login` signs in in the browser and catches the result itself, as Cursor's does: no code to paste. */
+    override val signIn = object : AgentSignIn(
+        SignInText("Sign in to GitHub Copilot", "The GitHub Copilot CLI isn't signed in on this computer.", "Sign in with GitHub", takesCode = false),
+    ) {
+        override fun command(alternative: Boolean) = executable()?.let { listOf(it, "login") }
+
+        // What it prints once signed in isn't recorded yet; it exits 0 only when it succeeded.
+        override fun account(workDir: String, output: String) = accountIn(output) ?: "GitHub"
+    }
+
+    /** "Signed in as …" or "Logged in as …", if the sign-in names the account. */
+    fun accountIn(output: String): String? =
+        Regex("""(?:Signed|Logged) in(?: to GitHub)? as @?([^\s.]+)""").find(output)?.groupValues?.get(1)
+
+    /**
+     * `copilot mcp` reads `~/.copilot/mcp-config.json` and, in a project, `.mcp.json` or `.github/mcp.json`; the
+     * project's servers go in `.github/mcp.json`, since `.mcp.json` is Claude Code's too. Entries without `type` and
+     * `tools` read as `http` / `local` with all tools, as Cursor's do.
+     */
+    override val mcpStore = JsonMcpStore(
+        "GitHub Copilot",
+        userFile = { File(System.getProperty("user.home"), ".copilot/mcp-config.json") },
+        projectFile = { File(it, ".github/mcp.json") },
+        projectLabel = ".github/mcp.json",
+    )
+
+    override val ruleLayout = RuleLayout.COPILOT
+    override val oneShot = CopilotOneShot(::executable)
+
+    /** Guessed from `copilot --mode interactive|plan|autopilot`; a wrong id only fails to switch (logged). */
+    override fun modeFor(mode: PermissionMode) = when (mode.id) {
+        "plan" -> "plan"
+        "auto" -> "autopilot"
+        else -> "interactive"
+    }
+
+    override fun buildMode(autoAcceptEdits: Boolean) = "interactive"
 }

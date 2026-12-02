@@ -22,7 +22,7 @@ class AcpLiveTest : BasePlatformTestCase() {
     private val events = mutableListOf<AgentEvent>()
 
     fun `test one-shot requests get a text reply from each agent`() {
-        listOf("cursor" to CursorProfile, "antigravity" to AntigravityProfile).filter { it.first in agents }.forEach { (id, profile) ->
+        listOf("cursor" to CursorProfile, "antigravity" to AntigravityProfile, "copilot" to CopilotProfile).filter { it.first in agents }.forEach { (id, profile) ->
             val dir = Files.createTempDirectory("acp-oneshot-$id").toFile()
             try {
                 val reply = InlineEditRunner.run(
@@ -42,6 +42,28 @@ class AcpLiveTest : BasePlatformTestCase() {
     }
 
     fun `test Cursor answers, and its edit can be reviewed`() = live("cursor", CursorProfile)
+
+    fun `test GitHub Copilot answers, and its edit can be reviewed`() = live("copilot", CopilotProfile)
+
+    /** `-Pagentchat.liveAcp=copilot-signed-out`: before `copilot login`, a chat asks to sign in. */
+    fun `test GitHub Copilot asks to sign in when it isn't`() {
+        if ("copilot-signed-out" !in agents) return
+        val dir = Files.createTempDirectory("acp-live-copilot").toFile()
+        val session = AcpSession(CopilotProfile, dir.path, object : AgentSession.Listener {
+            override fun onEvents(events: List<AgentEvent>) = Unit
+            override fun onExit(exitCode: Int, stderr: String) = Unit
+        })
+        Disposer.register(testRootDisposable, session)
+        try {
+            session.sendUserMessage("hello", emptyList())
+            fail("expected SignInRequired")
+        } catch (e: `in`.bleuphoenix.agentchat.agent.SignInRequired) {
+            println("[copilot] ${e.message}")
+            assertTrue(e.message!!.contains("copilot login"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 
     fun `test Antigravity answers, and its edit can be reviewed`() = live("antigravity", AntigravityProfile)
 

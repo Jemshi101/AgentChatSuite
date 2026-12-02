@@ -214,9 +214,46 @@ remembers it.
 
 Logs: `~/.gemini/antigravity-cli/log/acp-*.log`.
 
-## Copilot and Codex
+## GitHub Copilot (`copilot --acp`)
 
-Installed (Copilot CLI 1.0.117, `copilot --acp`; Codex CLI 0.172.0 with `codex-acp`), not signed in or recorded yet.
+CLI 1.0.117 (Homebrew/npm, `/opt/homebrew/bin/copilot`). Not signed in: only the start-up and the CLI's own help are
+recorded so far. The command is `copilot --acp`; there's no `--stdio` flag.
+
+`initialize` → `agentInfo: {"name": "Copilot", "title": "Copilot", "version": "1.0.117"}` and:
+
+```json
+{"auth": {"logout": {}}, "loadSession": true, "mcpCapabilities": {"http": true, "sse": true},
+ "promptCapabilities": {"image": true, "audio": false, "embeddedContext": true},
+ "sessionCapabilities": {"close": {}, "list": {}}}
+```
+
+`authMethods`: one, `copilot-login` ("Run `copilot login` in the terminal"), with
+`_meta["terminal-auth"]: {"command": "<the CLI's binary>", "args": ["login"]}`. Not signed in, `session/new` fails
+with `{"code": -32000, "message": "Authentication required"}`, as Antigravity's does.
+
+From the CLI's help and its `instruction` / `mcp` commands:
+
+- **Sign-in**: `copilot login` opens the browser and catches the result on a local callback (a device code only on
+  remote machines), so nothing is pasted back. Tokens from `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` or `GITHUB_TOKEN`
+  count too.
+- **MCP servers**: `~/.copilot/mcp-config.json`, and in a project `.mcp.json` or `.github/mcp.json`. `copilot mcp add`
+  writes `{"type": "local" | "http" | "sse", "tools": ["*"], "command", "args", "env"}` or `{…, "url", "headers"}`;
+  entries without `type` and `tools` read as `local` / `http` with all tools.
+- **Instructions** (`copilot instruction list`): personal `~/.copilot/copilot-instructions.md` and
+  `~/.copilot/instructions/*.instructions.md`; in the repository `.github/copilot-instructions.md`, `AGENTS.md`,
+  `CLAUDE.md`, `GEMINI.md` and `.github/instructions/*.instructions.md`; `AGENTS.md` in the working folder.
+- **Commands**: skills (`SKILL.md` folders in `.github/skills`, `.agents/skills`, `.claude/skills`,
+  `~/.copilot/skills`), no command files.
+- **Print mode**: `copilot -p <prompt>`, `--output-format text | json` (JSONL); without allow rules its
+  non-interactive mode denies tools. `--mode interactive | plan | autopilot`, `--model`, `--reasoning-effort`.
+
+Still to record, signed in: the session's modes and models, how plans and to-dos arrive, permission options, the
+edit `diff` content, and `-p --output-format json`'s shape. Until then `CopilotProfile` guesses the mode ids and reads
+print mode as plain text, and Copilot isn't in the agent picker (`runIde -Pagent=copilot` tries it).
+
+## OpenAI Codex
+
+Installed (Codex CLI 0.172.0 with `codex-acp`), not signed in or recorded yet.
 
 ## Across agents so far
 
