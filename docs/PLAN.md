@@ -18,14 +18,18 @@ Four of the five speak ACP (Codex through its adapter), so one ACP client covers
 
 ## Architecture
 
-Gradle modules:
+Packages, with the boundary enforced by `AgentBoundaryTest` (one Gradle module; splitting it later moves the
+packages as they are):
 
-- `core`: UI (Compose/Jewel), chat state and reducer, review, plan, mermaid, voice, history UI, settings shell.
-- `agent-api`: `AgentBackend`, `AgentSession`, `AgentEvent`, `AgentCapabilities`, provider interfaces.
-- `agent-claude`: today's `cli/` code behind the interfaces.
-- `agent-acp`: generic ACP client.
-- `agent-cursor`, `agent-copilot`, `agent-antigravity`, `agent-codex`: thin ACP profiles (command, sign-in, rules, commands, MCP
-  config locations).
+- `agent`: the agent API: `AgentBackend`, `AgentSession`, `AgentEvent`, `OneShot`, `AgentSignIn`, and the types they
+  carry (`PermissionMode`, `ModelOption`, `SlashCommand`, `SessionInfo`, MCP, rules and command folders). Imports
+  nothing from the rest of the plugin.
+- `agent.acp`: the ACP client and the agent profiles (`CursorProfile`, `AntigravityProfile`; Copilot and Codex
+  later). Imports only `agent`.
+- `cli`: the Claude Code adapter (`ClaudeBackend`, `ClaudeSession`, `ClaudeEventTranslator`) and Claude's files.
+- `backends`: `AgentBackends`, the list of agents.
+- `ui`, `settings`, `review`, `plan`, … : the plugin. Types moved to `agent` keep their old names there as
+  `typealias`es, to be replaced as files change.
 
 ```kotlin
 interface AgentBackend {
@@ -80,8 +84,8 @@ ring (when usage is reported), keymap bridging.
 | Phase | Work | Done when |
 |---|---|---|
 | 0. Setup and spike | Repository with its own identity (done). Cursor and Antigravity recorded (done). Copilot and Codex are installed but deferred until there are accounts to record them with; phase 1 and 2 go ahead without them. Install the Cursor, Copilot, Antigravity and Codex CLIs (Codex with the `codex-acp` adapter); record real ACP sessions into `docs/PROTOCOL-acp.md`; for Codex, also record a `codex app-server` session and decide between the adapter and talking to it directly; confirm the feature mapping; try Android Studio's own agent window (Rabbit 2) and note what it already covers. | Protocol notes written, mapping confirmed, Codex transport chosen |
-| 1. Refactor | Package rename (done). `AgentEvent` (done: `ChatEventReducer` applies only `AgentEvent`s; `ClaudeEventTranslator` turns stream-json into them). `AgentBackend` / `AgentSession` (done: `ChatPanel` talks to an `AgentSession` from `ClaudeBackend` and receives `AgentEvent`s; MCP control is the optional `McpControl`). Then the module split | All tests pass; Claude chats behave as in Claude Chat Suite 2.53.1 |
-| 2. ACP client + Cursor | ACP client, client-side fs/terminal, review via `fs/write`, Cursor profile. Started: `agent/acp` has the connection, translator, session and the Cursor and Antigravity profiles (review from `diff` content, permissions, modes, effort, both plan flows); `AcpSessionTest` covers it against a fake agent and `AcpLiveTest` against the real CLIs (`-Pagentchat.liveAcp=cursor,antigravity`); Settings → New Chats → Agent picks the agent for new chats (`./gradlew runIde -Pagent=cursor` overrides it); each agent's own models fill the model picker, with Antigravity's thinking levels as effort. History: each agent's `session/list` (this project's chats only) fills the history and recent chats, and a past chat reopens with `session/load`, replayed into the chat without its old edits going to review; ACP chats can't be renamed or deleted from the chat. Sign-in: an agent that isn't signed in gets its own sign-in card (`agent login`, `agy acp --login` with the code pasted in the card), which sends the message again. The MCP Servers, Commands and Rules & Memory pages have an agent selector: Cursor's `mcp.json`, `.cursor/commands`, `AGENTS.md` and `.cursor/rules`; Antigravity's `~/.gemini/config/mcp_config.json` and `GEMINI.md` / `AGENTS.md` (its commands are skills, not listed). Checked in Android Studio with both agents (runIde, `-Pagent`, a test script). Edit with…, Apply and commit messages use the agent for new chats through its print mode (`OneShot`: `claude -p` without tools, `agent -p --mode ask`, `agy -p=…` in its asking mode). Still to do: terminal, the module split | Chat, permissions, review and modes work with Cursor |
+| 1. Refactor | Package rename (done). `AgentEvent` (done: `ChatEventReducer` applies only `AgentEvent`s; `ClaudeEventTranslator` turns stream-json into them). `AgentBackend` / `AgentSession` (done: `ChatPanel` talks to an `AgentSession` from `ClaudeBackend` and receives `AgentEvent`s; MCP control is the optional `McpControl`). The agent boundary (done: packages and `AgentBoundaryTest` instead of Gradle modules) | All tests pass; Claude chats behave as in Claude Chat Suite 2.53.1 |
+| 2. ACP client + Cursor | ACP client, client-side fs/terminal, review via `fs/write`, Cursor profile. Started: `agent/acp` has the connection, translator, session and the Cursor and Antigravity profiles (review from `diff` content, permissions, modes, effort, both plan flows); `AcpSessionTest` covers it against a fake agent and `AcpLiveTest` against the real CLIs (`-Pagentchat.liveAcp=cursor,antigravity`); Settings → New Chats → Agent picks the agent for new chats (`./gradlew runIde -Pagent=cursor` overrides it); each agent's own models fill the model picker, with Antigravity's thinking levels as effort. History: each agent's `session/list` (this project's chats only) fills the history and recent chats, and a past chat reopens with `session/load`, replayed into the chat without its old edits going to review; ACP chats can't be renamed or deleted from the chat. Sign-in: an agent that isn't signed in gets its own sign-in card (`agent login`, `agy acp --login` with the code pasted in the card), which sends the message again. The MCP Servers, Commands and Rules & Memory pages have an agent selector: Cursor's `mcp.json`, `.cursor/commands`, `AGENTS.md` and `.cursor/rules`; Antigravity's `~/.gemini/config/mcp_config.json` and `GEMINI.md` / `AGENTS.md` (its commands are skills, not listed). Checked in Android Studio with both agents (runIde, `-Pagent`, a test script). Edit with…, Apply and commit messages use the agent for new chats through its print mode (`OneShot`: `claude -p` without tools, `agent -p --mode ask`, `agy -p=…` in its asking mode). Still to do: client-side terminal, when an agent that asks for it is recorded | Chat, permissions, review and modes work with Cursor |
 | 3. Copilot, Antigravity and Codex | Their profiles, sign-in, rules, commands and MCP providers | Same as phase 2 for all three |
 | 4. Agent UI | Agent picker per chat (done: a chip in the message box, until the chat starts; the choice sticks for new chats), per-agent settings pages (done: agent selector on MCP, Commands, Rules), installed agents (done: the picker marks agents whose CLI isn't found and gives the install command; the welcome screen says so for the chat's own agent) | Every row of the mapping works or is hidden |
 | 5. Release | Icon, screenshots, Marketplace listing, Windows checks | `verifyPlugin` reports Compatible; first upload made |

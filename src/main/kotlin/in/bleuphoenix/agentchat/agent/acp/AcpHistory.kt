@@ -8,7 +8,7 @@ import com.intellij.openapi.diagnostic.logger
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.arr
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.obj
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.str
-import `in`.bleuphoenix.agentchat.history.SessionInfo
+import `in`.bleuphoenix.agentchat.agent.SessionInfo
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.time.Instant

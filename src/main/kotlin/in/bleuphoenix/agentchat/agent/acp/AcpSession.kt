@@ -12,8 +12,8 @@ import `in`.bleuphoenix.agentchat.agent.SignInRequired
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.arr
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.obj
 import `in`.bleuphoenix.agentchat.agent.acp.AcpTranslator.Companion.str
-import `in`.bleuphoenix.agentchat.cli.CliCatalog
-import `in`.bleuphoenix.agentchat.ui.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.DEFAULT_MODEL
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import java.io.File
 import java.io.IOException
 import java.nio.charset.StandardCharsets
@@ -318,7 +318,7 @@ class AcpSession(
 
     /** A model from the agent's own list (see [AgentEvent.ModelsReported]); applies now, or when the session starts. */
     override fun setModel(value: String) {
-        model = value.takeUnless { it == CliCatalog.DEFAULT }
+        model = value.takeUnless { it == DEFAULT_MODEL }
         val started = connection?.takeIf { it.isAlive && sessionId != null } ?: return
         model?.let { applyModel(started, it) }
     }

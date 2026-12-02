@@ -4,10 +4,10 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
-import `in`.bleuphoenix.agentchat.cli.ModelOption
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
-import `in`.bleuphoenix.agentchat.ui.AlwaysAllowOption
-import `in`.bleuphoenix.agentchat.ui.TaskStatus
+import `in`.bleuphoenix.agentchat.agent.AlwaysAllowOption
+import `in`.bleuphoenix.agentchat.agent.ModelOption
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
+import `in`.bleuphoenix.agentchat.agent.TaskStatus
 
 /**
  * Turns an ACP agent's `session/update` notifications and permission requests into [AgentEvent]s (see

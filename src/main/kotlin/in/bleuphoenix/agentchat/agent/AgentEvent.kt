@@ -1,19 +1,11 @@
 package `in`.bleuphoenix.agentchat.agent
 
 import com.google.gson.JsonObject
-import `in`.bleuphoenix.agentchat.cli.ModelOption
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
-import `in`.bleuphoenix.agentchat.ui.AlwaysAllowOption
-import `in`.bleuphoenix.agentchat.ui.McpStatus
-import `in`.bleuphoenix.agentchat.ui.TaskStatus
 
 /**
  * What an agent reports during a chat, independent of its wire protocol. Each agent's translator (Claude's
- * stream-json in `ClaudeEventTranslator`; ACP later) turns its own messages into these, and `ChatEventReducer`
- * applies them to the chat state.
- *
- * The UI types some events carry ([McpStatus], [AlwaysAllowOption], [TaskStatus], [SlashCommand]) move into the
- * agent API module when the code is split into modules.
+ * stream-json in `ClaudeEventTranslator`, ACP's in `AcpTranslator`) turns its own messages into these, and
+ * `ChatEventReducer` applies them to the chat state.
  */
 sealed interface AgentEvent {
 

@@ -2,7 +2,6 @@ package `in`.bleuphoenix.agentchat.agent.acp
 
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import com.intellij.openapi.util.Disposer
-import `in`.bleuphoenix.agentchat.agent.AcpBackend
 import `in`.bleuphoenix.agentchat.edit.InlineEditRunner
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import `in`.bleuphoenix.agentchat.agent.AgentEvent

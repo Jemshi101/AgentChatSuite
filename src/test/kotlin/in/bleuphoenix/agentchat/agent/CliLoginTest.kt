@@ -1,4 +1,4 @@
-package `in`.bleuphoenix.agentchat.cli
+package `in`.bleuphoenix.agentchat.agent
 
 import `in`.bleuphoenix.agentchat.agent.acp.AntigravityProfile
 import `in`.bleuphoenix.agentchat.agent.acp.CursorProfile

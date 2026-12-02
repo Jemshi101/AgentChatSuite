@@ -26,16 +26,8 @@ data class CustomCommand(
         get() = description.ifBlank { body.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty() }
 }
 
-/**
- * Where an agent keeps its custom commands, as `.md` files: [projectSubdir] in the project, [userDir] for all
- * projects. Cursor's are in the same format as Claude Code's.
- */
-class CommandFolders(val projectSubdir: String, val userDir: () -> File) {
-    companion object {
-        val CLAUDE = CommandFolders(CustomCommands.CLAUDE_PROJECT_DIR, CustomCommands::userDir)
-        val CURSOR = CommandFolders(".cursor/commands") { File(System.getProperty("user.home"), ".cursor/commands") }
-    }
-}
+/** Moved to the agent API; the old name stays for the settings pages. */
+typealias CommandFolders = `in`.bleuphoenix.agentchat.agent.CommandFolders
 
 /**
  * Reads and writes custom commands: `.md` files in `<project>/.claude/commands` and in `~/.claude/commands` (or
@@ -45,6 +37,9 @@ class CommandFolders(val projectSubdir: String, val userDir: () -> File) {
 object CustomCommands {
 
     const val CLAUDE_PROJECT_DIR = ".claude/commands"
+
+    /** Claude Code's command folders. */
+    val FOLDERS = CommandFolders(CLAUDE_PROJECT_DIR, ::userDir)
 
     private val NAME = Regex("[A-Za-z0-9][A-Za-z0-9_.-]*(:[A-Za-z0-9][A-Za-z0-9_.-]*)*")
 

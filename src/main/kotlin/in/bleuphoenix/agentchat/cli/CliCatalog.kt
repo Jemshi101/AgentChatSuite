@@ -9,17 +9,9 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-/**
- * A model the CLI offers (`initialize` → `models`). [value] is what `--model` and `set_model` take; [effortLevels] are
- * the `--effort` levels it supports, empty when it has none.
- */
-data class ModelOption(
-    val value: String,
-    val displayName: String,
-    val description: String,
-    val resolvedModel: String?,
-    val effortLevels: List<String> = emptyList(),
-)
+// Moved to the agent API; the old names stay for the Claude adapter and the chat.
+typealias ModelOption = `in`.bleuphoenix.agentchat.agent.ModelOption
+typealias SlashCommand = `in`.bleuphoenix.agentchat.agent.SlashCommand
 
 /** Effort levels (`--effort`, and `effortLevel` in `apply_flag_settings`): how much Claude thinks before answering. */
 object Effort {
@@ -52,8 +44,6 @@ object Effort {
     }
 }
 
-/** A slash command or skill the CLI accepts as a message (`initialize` → `commands`, `system`/`commands_changed`). */
-data class SlashCommand(val name: String, val description: String, val argumentHint: String, val aliases: List<String> = emptyList())
 
 /**
  * The models and slash commands the CLI offers. They're read once per project with an `initialize` request to a
@@ -176,7 +166,7 @@ object CliCatalog {
         models.firstOrNull { it.value == modelId }
             ?: models.firstOrNull { it.value != DEFAULT && it.resolvedModel == modelId }
 
-    const val DEFAULT = "default"
+    const val DEFAULT = `in`.bleuphoenix.agentchat.agent.DEFAULT_MODEL
 
     private const val REQUEST_ID = "agentchat-initialize"
     private const val TIMEOUT_SECONDS = 20L

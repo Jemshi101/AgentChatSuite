@@ -6,7 +6,7 @@ package `in`.bleuphoenix.agentchat.ui
  * shows. "Mark as fixed" has Claude remove the logging and goes back to Agent mode.
  */
 object DebugMode {
-    const val ID = "debug"
+    const val ID = PermissionMode.DEBUG
 
     /** The tag on the logging the agent adds, in the code and in logcat. */
     const val TAG = "AgentDebug"

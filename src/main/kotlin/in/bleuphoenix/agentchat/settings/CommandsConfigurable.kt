@@ -20,8 +20,8 @@ import com.intellij.util.ui.ListTableModel
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import `in`.bleuphoenix.agentchat.agent.AgentBackend
-import `in`.bleuphoenix.agentchat.agent.AgentBackends
-import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
+import `in`.bleuphoenix.agentchat.backends.AgentBackends
+import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.CommandFolders
 import `in`.bleuphoenix.agentchat.cli.CustomCommand

@@ -10,111 +10,11 @@ import com.intellij.ide.passwordSafe.PasswordSafe
 import java.io.File
 import java.nio.charset.StandardCharsets
 
-/** Where an MCP server is configured, as `claude mcp add --scope` takes it. */
-enum class McpScope(val cli: String, val label: String) {
-    USER("user", "All projects"),
-    LOCAL("local", "This project, only me"),
-    PROJECT("project", "This project, shared in .mcp.json"),
-}
-
-enum class McpTransport(val cli: String, val label: String) {
-    HTTP("http", "HTTP"),
-    SSE("sse", "SSE"),
-    STDIO("stdio", "Command (stdio)"),
-}
-
-/**
- * OAuth settings for an HTTP or SSE server (its `oauth` entry), for servers that don't register clients on their own
- * or need particular scopes. The client secret isn't here: the CLI keeps it in its own secure storage.
- */
-data class McpOAuth(
-    val clientId: String = "",
-    val callbackPort: Int? = null,
-    val scopes: String = "",
-    val authServerMetadataUrl: String = "",
-) {
-    val isEmpty: Boolean get() = clientId.isBlank() && callbackPort == null && scopes.isBlank() && authServerMetadataUrl.isBlank()
-
-    fun toJson(): JsonObject = JsonObject().apply {
-        if (clientId.isNotBlank()) addProperty("clientId", clientId)
-        callbackPort?.let { addProperty("callbackPort", it) }
-        if (scopes.isNotBlank()) addProperty("scopes", scopes)
-        if (authServerMetadataUrl.isNotBlank()) addProperty("authServerMetadataUrl", authServerMetadataUrl)
-    }
-
-    companion object {
-        fun fromJson(json: JsonObject?): McpOAuth? {
-            json ?: return null
-            fun str(key: String) = json.get(key)?.takeIf { it.isJsonPrimitive }?.asString.orEmpty()
-            return McpOAuth(
-                clientId = str("clientId"),
-                callbackPort = json.get("callbackPort")?.takeIf { it.isJsonPrimitive }?.asString?.toIntOrNull(),
-                scopes = str("scopes"),
-                authServerMetadataUrl = str("authServerMetadataUrl"),
-            ).takeUnless { it.isEmpty }
-        }
-    }
-}
-
-/**
- * An MCP server as Claude Code's config holds it. An API key kept in the keychain appears in [headers] or [env] as
- * `${AGENT_CHAT_MCP_<NAME>}` (see [McpKeys]).
- */
-data class McpServer(
-    val name: String,
-    val scope: McpScope,
-    val transport: McpTransport,
-    val url: String = "",
-    val command: String = "",
-    val args: List<String> = emptyList(),
-    val headers: Map<String, String> = emptyMap(),
-    val env: Map<String, String> = emptyMap(),
-    val oauth: McpOAuth? = null,
-) {
-    /** Servers that can sign in with OAuth: HTTP and SSE ones. */
-    val canSignIn: Boolean get() = transport != McpTransport.STDIO
-
-    val target: String get() = if (transport == McpTransport.STDIO) (listOf(command) + args).joinToString(" ") else url
-
-    /** The JSON `claude mcp add-json` takes. */
-    fun toJson(): JsonObject = JsonObject().apply {
-        addProperty("type", transport.cli)
-        if (transport == McpTransport.STDIO) {
-            addProperty("command", command)
-            add("args", com.google.gson.JsonArray().apply { args.forEach(::add) })
-            if (env.isNotEmpty()) add("env", JsonObject().apply { env.forEach(::addProperty) })
-        } else {
-            addProperty("url", url)
-            if (headers.isNotEmpty()) add("headers", JsonObject().apply { headers.forEach(::addProperty) })
-            oauth?.takeUnless { it.isEmpty }?.let { add("oauth", it.toJson()) }
-        }
-    }
-
-    companion object {
-        /** A server from a config's `mcpServers` entry; null for kinds this page doesn't edit (WebSocket, SDK). */
-        fun fromJson(name: String, scope: McpScope, json: JsonObject): McpServer? {
-            val transport = when (json.get("type")?.takeIf { it.isJsonPrimitive }?.asString) {
-                "http" -> McpTransport.HTTP
-                "sse" -> McpTransport.SSE
-                "stdio" -> McpTransport.STDIO
-                null -> if (json.has("command")) McpTransport.STDIO else if (json.has("url")) McpTransport.SSE else return null
-                else -> return null
-            }
-            fun strings(key: String) = json.getAsJsonObject(key)?.entrySet()?.associate { it.key to it.value.asString }.orEmpty()
-            return McpServer(
-                name = name,
-                scope = scope,
-                transport = transport,
-                url = json.get("url")?.asString.orEmpty(),
-                command = json.get("command")?.asString.orEmpty(),
-                args = json.getAsJsonArray("args")?.map { it.asString }.orEmpty(),
-                headers = strings("headers"),
-                env = strings("env"),
-                oauth = if (transport == McpTransport.STDIO) null else McpOAuth.fromJson(json.getAsJsonObject("oauth")),
-            )
-        }
-    }
-}
+// Moved to the agent API; the old names stay for the Claude adapter and the settings pages.
+typealias McpScope = `in`.bleuphoenix.agentchat.agent.McpScope
+typealias McpTransport = `in`.bleuphoenix.agentchat.agent.McpTransport
+typealias McpOAuth = `in`.bleuphoenix.agentchat.agent.McpOAuth
+typealias McpServer = `in`.bleuphoenix.agentchat.agent.McpServer
 
 /** Reads the MCP servers Claude Code is configured with, and changes them with `claude mcp`. */
 object McpServers {

@@ -20,10 +20,10 @@ import com.intellij.util.concurrency.SequentialTaskExecutor
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSession
 import `in`.bleuphoenix.agentchat.agent.AgentBackend
-import `in`.bleuphoenix.agentchat.agent.AgentBackends
-import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
+import `in`.bleuphoenix.agentchat.agent.CliLogin
 import `in`.bleuphoenix.agentchat.agent.SignInRequired
-import `in`.bleuphoenix.agentchat.cli.CliLogin
+import `in`.bleuphoenix.agentchat.backends.AgentBackends
+import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
 import `in`.bleuphoenix.agentchat.cli.ReadOnlyCommands

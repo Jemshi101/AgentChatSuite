@@ -3,8 +3,8 @@ package `in`.bleuphoenix.agentchat.edit
 import com.intellij.openapi.progress.ProcessCanceledException
 import com.intellij.openapi.progress.ProgressIndicator
 import `in`.bleuphoenix.agentchat.agent.AgentBackend
-import `in`.bleuphoenix.agentchat.agent.AgentBackends
-import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
+import `in`.bleuphoenix.agentchat.backends.AgentBackends
+import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.IOException
 import java.nio.charset.StandardCharsets

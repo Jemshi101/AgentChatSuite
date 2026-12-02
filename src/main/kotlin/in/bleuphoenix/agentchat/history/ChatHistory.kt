@@ -6,11 +6,8 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.charset.StandardCharsets
 
-/**
- * A past chat with [agent] (an `AgentBackend` id). [file] is its transcript for Claude, which the chat can rename
- * and delete; null for agents that keep their own history (ACP's `session/list`). [updated] is epoch ms.
- */
-data class SessionInfo(val id: String, val file: File?, val title: String, val updated: Long, val agent: String = "claude")
+/** Moved to the agent API; the old name stays for the chat's code. */
+typealias SessionInfo = `in`.bleuphoenix.agentchat.agent.SessionInfo
 
 /**
  * Past chats for a project, read from the CLI's session transcripts (`~/.claude/projects/<project>/<id>.jsonl`, see

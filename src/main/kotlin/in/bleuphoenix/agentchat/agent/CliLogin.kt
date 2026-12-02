@@ -1,6 +1,5 @@
-package `in`.bleuphoenix.agentchat.cli
+package `in`.bleuphoenix.agentchat.agent
 
-import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.diagnostic.logger
@@ -82,17 +81,6 @@ class CliLogin(
         }
 
         fun plain(text: String): String = ESCAPES.replace(text, "")
-
-        /**
-         * `claude auth status`: the signed-in account's email (or the auth method when there's none), null when not
-         * signed in or the CLI can't be asked.
-         */
-        fun claudeAccount(workDir: String): String? = runCatching {
-            val executable = ClaudeCli.findExecutable() ?: return null
-            val status = JsonParser.parseString(output(listOf(executable, "auth", "status", "--json"), workDir)).asJsonObject
-            if (status.get("loggedIn")?.asBoolean != true) return null
-            status.get("email")?.takeIf { it.isJsonPrimitive }?.asString ?: status.get("authMethod")?.asString ?: "Claude"
-        }.getOrNull()
 
         /** What [command] prints on stdout, without terminal escapes. */
         fun output(command: List<String>, workDir: String): String {

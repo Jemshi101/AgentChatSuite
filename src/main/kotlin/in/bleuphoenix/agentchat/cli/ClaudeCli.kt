@@ -1,7 +1,10 @@
 package `in`.bleuphoenix.agentchat.cli
 
+import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.openapi.util.SystemInfo
+import `in`.bleuphoenix.agentchat.agent.CliLogin
+import `in`.bleuphoenix.agentchat.agent.Executables
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.File
 import java.nio.charset.StandardCharsets
@@ -52,11 +55,18 @@ object ClaudeCli {
     }
 
     /** [name] in one of the `PATH`'s folders, the way a shell finds it. */
-    fun findInPath(name: String, path: String? = System.getenv("PATH")): String? = path.orEmpty()
-        .split(File.pathSeparatorChar)
-        .filter { it.isNotBlank() }
-        .map { File(it.trim().removeSurrounding("\""), name) }
-        .firstOrNull { it.isFile && it.canExecute() }?.path
+    fun findInPath(name: String, path: String? = System.getenv("PATH")): String? = Executables.findInPath(name, path)
+
+    /**
+     * `claude auth status`: the signed-in account's email (or the auth method when there's none), null when not
+     * signed in or the CLI can't be asked.
+     */
+    fun account(workDir: String): String? = runCatching {
+        val executable = findExecutable() ?: return null
+        val status = JsonParser.parseString(CliLogin.output(listOf(executable, "auth", "status", "--json"), workDir)).asJsonObject
+        if (status.get("loggedIn")?.asBoolean != true) return null
+        status.get("email")?.takeIf { it.isJsonPrimitive }?.asString ?: status.get("authMethod")?.asString ?: "Claude"
+    }.getOrNull()
 
     /**
      * The Claude Code the Claude desktop app keeps for itself on Windows, used when there's no install of its own:

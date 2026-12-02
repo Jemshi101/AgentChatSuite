@@ -22,8 +22,8 @@ import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.openapi.keymap.KeymapUtil
-import `in`.bleuphoenix.agentchat.agent.AgentBackends
-import `in`.bleuphoenix.agentchat.agent.ClaudeBackend
+import `in`.bleuphoenix.agentchat.backends.AgentBackends
+import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.Effort

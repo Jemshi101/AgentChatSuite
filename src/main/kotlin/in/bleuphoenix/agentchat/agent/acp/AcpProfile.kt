@@ -4,17 +4,16 @@ import com.google.gson.JsonObject
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSignIn
 import `in`.bleuphoenix.agentchat.agent.AntigravityOneShot
+import `in`.bleuphoenix.agentchat.agent.CliLogin
+import `in`.bleuphoenix.agentchat.agent.CommandFolders
 import `in`.bleuphoenix.agentchat.agent.CursorOneShot
+import `in`.bleuphoenix.agentchat.agent.Executables
+import `in`.bleuphoenix.agentchat.agent.JsonMcpStore
+import `in`.bleuphoenix.agentchat.agent.McpStore
 import `in`.bleuphoenix.agentchat.agent.OneShot
-import `in`.bleuphoenix.agentchat.cli.ClaudeCli
-import `in`.bleuphoenix.agentchat.cli.CliLogin
-import `in`.bleuphoenix.agentchat.cli.CommandFolders
-import `in`.bleuphoenix.agentchat.cli.JsonMcpStore
-import `in`.bleuphoenix.agentchat.cli.McpStore
-import `in`.bleuphoenix.agentchat.cli.RuleLayout
-import `in`.bleuphoenix.agentchat.ui.DebugMode
-import `in`.bleuphoenix.agentchat.ui.PermissionMode
-import `in`.bleuphoenix.agentchat.ui.SignInText
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.RuleLayout
+import `in`.bleuphoenix.agentchat.agent.SignInText
 import java.io.File
 
 /**
@@ -80,7 +79,7 @@ abstract class AcpProfile(val id: String, val displayName: String) {
 
     protected fun firstExecutable(vararg paths: String, onPath: List<String> = emptyList()): String? =
         paths.map { it.replaceFirst("~", System.getProperty("user.home")) }.firstOrNull { File(it).canExecute() }
-            ?: onPath.firstNotNullOfOrNull { ClaudeCli.findInPath(it) }
+            ?: onPath.firstNotNullOfOrNull { Executables.findInPath(it) }
 }
 
 /** Cursor's `agent acp`. Writes files and runs commands itself; asks only for what its allowlist doesn't allow. */
@@ -143,7 +142,7 @@ object CursorProfile : AcpProfile("cursor", "Cursor") {
  */
 object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
     override fun executable() = firstExecutable("~/.local/bin/agy")
-        ?: ClaudeCli.findInPath("agy")?.takeUnless { it.contains(".antigravity") }
+        ?: Executables.findInPath("agy")?.takeUnless { it.contains(".antigravity") }
 
     override val arguments = listOf("acp")
     override val installHint = "Install the Antigravity CLI (curl -fsSL https://antigravity.google/cli/install.sh | bash)."
@@ -175,7 +174,7 @@ object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
         "acceptEdits" -> "accept-edits"
         "auto" -> "auto"
         // Ask and Debug run in default, which asks before each edit and command: the chat declines them in Ask.
-        "ask", DebugMode.ID -> "default"
+        "ask", PermissionMode.DEBUG -> "default"
         else -> "default"
     }
 

@@ -160,24 +160,13 @@ class MentionState(val query: String, val start: Int, val results: List<FileMatc
  */
 class SlashState(val query: String, val results: List<SlashCommand>, val selected: Int = 0, val start: Int = 0)
 
-/** A message waiting for Claude to finish the current turn. */
-/** An MCP server's state in a chat: "connected", "failed", "needs-auth" or "pending", as the CLI reports it. */
-data class McpStatus(val name: String, val status: String) {
-    val connected: Boolean get() = status == "connected"
-    val failed: Boolean get() = status == "failed"
-    val needsAuth: Boolean get() = status == "needs-auth"
+// Moved to the agent API; the old names stay for the chat's code.
+typealias McpStatus = `in`.bleuphoenix.agentchat.agent.McpStatus
+typealias TaskStatus = `in`.bleuphoenix.agentchat.agent.TaskStatus
+typealias AlwaysAllowOption = `in`.bleuphoenix.agentchat.agent.AlwaysAllowOption
+typealias SignInText = `in`.bleuphoenix.agentchat.agent.SignInText
 
-    companion object {
-        /** The servers in `init`'s `mcp_servers` or `mcp_status`'s `mcpServers`. */
-        fun list(servers: com.google.gson.JsonArray): List<McpStatus> = servers
-            .mapNotNull { it.takeIf { e -> e.isJsonObject }?.asJsonObject }
-            .mapNotNull { server ->
-                val name = server.get("name")?.takeIf { it.isJsonPrimitive }?.asString ?: return@mapNotNull null
-                McpStatus(name, server.get("status")?.takeIf { it.isJsonPrimitive }?.asString.orEmpty())
-            }
-    }
-}
-
+/** A message waiting for the agent to finish the current turn. */
 class QueuedMessage(val key: String, val text: String, val attachments: List<Attachment>)
 
 /**
@@ -255,8 +244,6 @@ class TaskEntry(val id: String, subject: String, activeForm: String?) {
 /** How many recent commands the activity strip lists. */
 const val MAX_COMMANDS = 8
 
-enum class TaskStatus { Pending, InProgress, Completed }
-
 enum class BackgroundStatus { Running, Completed, Failed, Stopped }
 
 /**
@@ -299,12 +286,6 @@ class PermissionItem(
     /** Null while waiting for the user; afterwards a short description of the answer. */
     var outcome by mutableStateOf<String?>(null)
 }
-
-/**
- * An "Allow always" choice built from one CLI permission suggestion.
- * [scope] says what it saves and where, so the user knows what they're agreeing to.
- */
-class AlwaysAllowOption(val label: String, val scope: String, val suggestion: JsonObject)
 
 /**
  * A plan Claude proposes when leaving plan mode (its ExitPlanMode call). The plan is a markdown file
@@ -354,27 +335,9 @@ class NoticeItem(key: String, val text: String, val isError: Boolean) : ChatItem
 class CompactedItem(key: String, val automatic: Boolean, val before: Long, val after: Long?) : ChatItem(key)
 
 /**
- * The CLI isn't signed in (or the user typed /login): a card that signs it in with `claude auth login`. [retry] is
- * the message that failed for it, sent again once signed in.
+ * The agent isn't signed in (or the user typed /login): a card that signs it in with its CLI ([text] says how).
+ * [retry] is the message that failed for it, sent again once signed in.
  */
-/** What the sign-in card says for the chat's agent: [alternative] is a second way to sign in, [takesCode] when the browser may show a code to paste. */
-data class SignInText(
-    val title: String,
-    val description: String,
-    val primary: String,
-    val alternative: String? = null,
-    val takesCode: Boolean = true,
-) {
-    companion object {
-        val CLAUDE = SignInText(
-            "Sign in to Claude",
-            "Claude Code isn't signed in on this computer.",
-            "Sign in with Claude",
-            alternative = "Use an Anthropic Console account",
-        )
-    }
-}
-
 class LoginItem(key: String, val retry: UserItem?, val text: SignInText = SignInText.CLAUDE) : ChatItem(key) {
     var status by mutableStateOf(LoginStatus.Ready)
 

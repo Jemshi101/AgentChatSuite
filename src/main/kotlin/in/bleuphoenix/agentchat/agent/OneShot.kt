@@ -2,9 +2,6 @@ package `in`.bleuphoenix.agentchat.agent
 
 import com.google.gson.JsonParser
 import com.intellij.execution.configurations.GeneralCommandLine
-import `in`.bleuphoenix.agentchat.cli.ClaudeCli
-import `in`.bleuphoenix.agentchat.cli.InstructionFiles
-import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 
@@ -42,31 +39,6 @@ interface OneShot {
             return result
         }
     }
-}
-
-/**
- * Claude Code's `claude -p` with no tools at all (no built-in tools, no MCP servers) and no session kept, the prompt
- * on stdin; the Instruction files setting applies as in chats.
- */
-object ClaudeOneShot : OneShot {
-    override fun commandLine(workDir: String, prompt: String, model: String?): GeneralCommandLine? {
-        val executable = ClaudeCli.findExecutable() ?: return null
-        val args = mutableListOf(
-            executable, "-p",
-            "--output-format", "json",
-            "--tools", "",
-            "--strict-mcp-config",
-            "--no-session-persistence",
-        )
-        if (model != null) args += listOf("--model", model)
-        return OneShot.command(args, workDir).also {
-            InstructionFiles.apply(it, workDir, AgentChatSettings.options.instructionFiles, null)
-        }
-    }
-
-    override val promptOnStdin = true
-    override fun reply(output: String, exitCode: Int, stderr: String, failure: String) = OneShot.resultReply(output, exitCode, stderr, failure)
-    override val missing = "Could not find the claude CLI. Set its path in Settings → Tools → Agent Chat Suite."
 }
 
 /** Cursor's `agent -p` in Ask mode (no edits or commands), the prompt on stdin. */
