@@ -88,7 +88,7 @@ class ChatPanel(
     private val workDir = project.basePath ?: System.getProperty("user.home")
 
     // CLI requests run one at a time, in order (see [toCli]).
-    private val cliRequests = SequentialTaskExecutor.createSequentialApplicationPoolExecutor("Claude CLI requests")
+    private val cliRequests = SequentialTaskExecutor.createSequentialApplicationPoolExecutor("Agent CLI requests")
     private val ide = IdeBridge(project)
     private val plans = PlanService.getInstance(project)
     private val reviews = ReviewService.getInstance(project)
@@ -532,6 +532,11 @@ class ChatPanel(
     }
 
     private fun canRewrite(item: UserItem): Boolean {
+        if (!session.canForkAtMessage) {
+            // The agent would keep the rest of the conversation, or a new session would lose all of it.
+            reducer.addNotice("${backend.displayName} can't go back to an earlier message. Send a new message instead.", isError = false)
+            return false
+        }
         if (state.busy) {
             reducer.addNotice("Wait for the agent to finish, or stop it, first.", isError = false)
             return false
@@ -584,6 +589,7 @@ class ChatPanel(
     /** The chat's agent in the UI: its name, sign-in card and models (Claude's catalog, or the agent's own). */
     private fun showAgent() {
         state.agent = backend.id
+        state.canEditMessages = session.canForkAtMessage
         state.installHint = backend.installHint.takeIf { backend.id in state.notInstalled }
         state.signIn = backend.signIn.text
         state.models = emptyList()

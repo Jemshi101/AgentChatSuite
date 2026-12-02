@@ -83,6 +83,16 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
         assertTrue(panel.state.items.filterIsInstance<NoticeItem>().any { it.text.contains("keeps its agent") })
     }
 
+    fun `test a Cursor chat offers no Edit on earlier messages, which it can't go back to`() {
+        assertTrue("Claude can", panel.state.canEditMessages)
+        panel.selectAgent("cursor")
+        assertFalse(panel.state.canEditMessages)
+        panel.state.items += UserItem("u1", "earlier")
+        panel.editMessage(panel.state.items.filterIsInstance<UserItem>().single())
+        assertNull("not put in the box for editing", panel.state.editing)
+        assertTrue(panel.state.items.filterIsInstance<NoticeItem>().any { it.text.startsWith("Cursor can't go back") })
+    }
+
     fun `test an agent that isn't installed can't be picked, and says how to install it`() {
         dispatchFor(500) // the installed check runs once when the chat opens
         panel.state.notInstalled = setOf("antigravity")

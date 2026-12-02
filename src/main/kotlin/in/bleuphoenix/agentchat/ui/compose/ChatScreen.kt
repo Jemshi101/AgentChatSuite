@@ -131,7 +131,7 @@ private fun Conversation(state: ChatState, actions: ChatActions) {
                     Box(Modifier.animateItem().padding(top = spacingAbove(above, item))) {
                         ChatItemView(
                             item, actions, busy = state.busy, lastUserMessage = item.key == lastUserKey, commands = state.commands,
-                            repeats = repeats[index],
+                            repeats = repeats[index], canEdit = state.canEditMessages,
                         )
                     }
                 }

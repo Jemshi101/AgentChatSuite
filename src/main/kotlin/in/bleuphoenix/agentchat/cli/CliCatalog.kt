@@ -24,7 +24,7 @@ object Effort {
     }
 
     fun description(level: String?): String = when (level) {
-        null -> "Claude Code's setting (/effort), or the model's default"
+        null -> "The agent's own setting, or the model's default"
         "low" -> "Quickest replies, for simple tasks"
         "medium" -> "Balanced speed and depth"
         "high" -> "Thinks longer, for harder problems"

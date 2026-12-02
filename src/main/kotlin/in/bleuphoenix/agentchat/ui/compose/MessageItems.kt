@@ -104,9 +104,11 @@ fun ChatItemView(
     commands: List<SlashCommand> = emptyList(),
     /** How many times in a row this failure happened (see [`in`.bleuphoenix.agentchat.ui.RepeatedFailures]). */
     repeats: Int = 1,
+    /** Whether a message can be edited or retried (the agent can go back to it). */
+    canEdit: Boolean = true,
 ) {
     when (item) {
-        is UserItem -> UserBubble(item, actions, busy, lastUserMessage, commands)
+        is UserItem -> UserBubble(item, actions, busy, lastUserMessage, commands, canEdit)
         is AssistantTextItem -> AssistantText(item, actions)
         is ToolItem -> ToolCard(item, actions, repeats)
         is PermissionItem -> PermissionCard(item, actions)
@@ -121,7 +123,7 @@ fun ChatItemView(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun UserBubble(item: UserItem, actions: ChatActions, busy: Boolean, last: Boolean, commands: List<SlashCommand>) {
+private fun UserBubble(item: UserItem, actions: ChatActions, busy: Boolean, last: Boolean, commands: List<SlashCommand>, canEdit: Boolean) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val shown by animateFloatAsState(if (hovered) 1f else 0f, tween(150))
@@ -133,7 +135,7 @@ private fun UserBubble(item: UserItem, actions: ChatActions, busy: Boolean, last
         // Actions appear on hover; "Restore checkpoint" stays faintly visible, like Cursor's.
         Row(Modifier.padding(top = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionLink("Copy", Modifier.alpha(shown), enabled = hovered) { actions.copyText(item.text) }
-            if (!busy) {
+            if (!busy && canEdit) {
                 ActionLink("Edit", Modifier.alpha(shown), enabled = hovered) { actions.editMessage(item) }
                 if (last) ActionLink("Retry", Modifier.alpha(shown), enabled = hovered) { actions.retry(item) }
             }

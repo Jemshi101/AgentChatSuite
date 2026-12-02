@@ -378,6 +378,8 @@ class AcpSession(
         return true
     }
 
+    override val canForkAtMessage = false
+
     /** ACP can't fork at a message; starting over (null) begins a new session. */
     override fun forkAt(uuid: String?) {
         if (uuid != null) {

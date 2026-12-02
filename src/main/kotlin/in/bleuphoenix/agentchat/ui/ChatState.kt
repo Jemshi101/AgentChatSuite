@@ -39,6 +39,9 @@ class ChatState {
     var agent by mutableStateOf("claude")
     var agents by mutableStateOf<List<Pair<String, String>>>(emptyList())
 
+    /** Whether earlier messages can be edited or retried: the agent can go back to a message (see AgentSession). */
+    var canEditMessages by mutableStateOf(true)
+
     /** Agents whose CLI isn't found (ids), and how to install the chat's own when it's one of them. */
     var notInstalled by mutableStateOf<Set<String>>(emptySet())
     var installHint by mutableStateOf<String?>(null)

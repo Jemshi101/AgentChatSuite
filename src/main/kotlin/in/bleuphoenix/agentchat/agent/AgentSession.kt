@@ -59,9 +59,12 @@ interface AgentSession : Disposable {
 
     /**
      * Continues from a copy of the conversation that ends at message [uuid] (null: from the start), dropping what
-     * came after it. Takes effect with the next message.
+     * came after it. Takes effect with the next message. Only meaningful when [canForkAtMessage].
      */
     fun forkAt(uuid: String?)
+
+    /** Whether the chat can go back to an earlier message (Edit, Retry): Claude can; ACP agents can't. */
+    val canForkAtMessage: Boolean get() = true
 
     /** Starts the agent again with the next message, continuing the same session (e.g. after signing in). */
     fun restart()
