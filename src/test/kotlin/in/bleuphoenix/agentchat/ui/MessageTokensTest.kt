@@ -1,6 +1,6 @@
 package `in`.bleuphoenix.agentchat.ui
 
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import `in`.bleuphoenix.agentchat.ui.MessageTokens.Kind
 import org.junit.Assert.assertEquals
 import org.junit.Test

@@ -28,8 +28,7 @@ packages as they are):
   later). Imports only `agent`.
 - `cli`: the Claude Code adapter (`ClaudeBackend`, `ClaudeSession`, `ClaudeEventTranslator`) and Claude's files.
 - `backends`: `AgentBackends`, the list of agents.
-- `ui`, `settings`, `review`, `plan`, … : the plugin. Types moved to `agent` keep their old names there as
-  `typealias`es, to be replaced as files change.
+- `ui`, `settings`, `review`, `plan`, … : the plugin, importing the `agent` types directly.
 
 ```kotlin
 interface AgentBackend {

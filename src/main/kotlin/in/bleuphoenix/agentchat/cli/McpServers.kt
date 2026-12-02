@@ -7,14 +7,11 @@ import com.intellij.credentialStore.generateServiceName
 import com.intellij.execution.configurations.GeneralCommandLine
 import com.intellij.execution.util.ExecUtil
 import com.intellij.ide.passwordSafe.PasswordSafe
+import `in`.bleuphoenix.agentchat.agent.McpScope
+import `in`.bleuphoenix.agentchat.agent.McpServer
+import `in`.bleuphoenix.agentchat.agent.McpTransport
 import java.io.File
 import java.nio.charset.StandardCharsets
-
-// Moved to the agent API; the old names stay for the Claude adapter and the settings pages.
-typealias McpScope = `in`.bleuphoenix.agentchat.agent.McpScope
-typealias McpTransport = `in`.bleuphoenix.agentchat.agent.McpTransport
-typealias McpOAuth = `in`.bleuphoenix.agentchat.agent.McpOAuth
-typealias McpServer = `in`.bleuphoenix.agentchat.agent.McpServer
 
 /** Reads the MCP servers Claude Code is configured with, and changes them with `claude mcp`. */
 object McpServers {

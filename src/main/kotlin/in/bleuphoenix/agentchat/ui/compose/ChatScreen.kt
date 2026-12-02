@@ -4,7 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.text.style.TextOverflow
-import `in`.bleuphoenix.agentchat.history.SessionInfo
+import `in`.bleuphoenix.agentchat.agent.SessionInfo
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn

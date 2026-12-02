@@ -44,7 +44,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import `in`.bleuphoenix.agentchat.history.SessionInfo
+import `in`.bleuphoenix.agentchat.agent.SessionInfo
 import `in`.bleuphoenix.agentchat.ui.HistoryState
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.Text

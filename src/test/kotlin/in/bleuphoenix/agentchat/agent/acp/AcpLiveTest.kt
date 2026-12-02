@@ -6,7 +6,7 @@ import `in`.bleuphoenix.agentchat.edit.InlineEditRunner
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.agent.AgentSession
-import `in`.bleuphoenix.agentchat.ui.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import java.io.File
 import java.nio.file.Files
 

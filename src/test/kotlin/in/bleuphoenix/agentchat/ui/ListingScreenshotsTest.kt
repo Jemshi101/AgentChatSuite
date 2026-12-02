@@ -13,12 +13,14 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonParser
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.ModelOption
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
+import `in`.bleuphoenix.agentchat.agent.TaskStatus
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.Effort
 import `in`.bleuphoenix.agentchat.ide.CodeProblem
 import `in`.bleuphoenix.agentchat.ide.FixWithAgentIntention
-import `in`.bleuphoenix.agentchat.cli.ModelOption
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
 import `in`.bleuphoenix.agentchat.ide.FileMatch
 import `in`.bleuphoenix.agentchat.plan.PlanService
 import `in`.bleuphoenix.agentchat.review.FileReview

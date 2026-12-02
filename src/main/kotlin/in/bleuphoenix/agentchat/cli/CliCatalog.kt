@@ -4,14 +4,12 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.intellij.openapi.diagnostic.logger
+import `in`.bleuphoenix.agentchat.agent.ModelOption
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
-
-// Moved to the agent API; the old names stay for the Claude adapter and the chat.
-typealias ModelOption = `in`.bleuphoenix.agentchat.agent.ModelOption
-typealias SlashCommand = `in`.bleuphoenix.agentchat.agent.SlashCommand
 
 /** Effort levels (`--effort`, and `effortLevel` in `apply_flag_settings`): how much Claude thinks before answering. */
 object Effort {

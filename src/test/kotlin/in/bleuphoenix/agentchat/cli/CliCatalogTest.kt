@@ -1,6 +1,7 @@
 package `in`.bleuphoenix.agentchat.cli
 
 import com.google.gson.JsonParser
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull

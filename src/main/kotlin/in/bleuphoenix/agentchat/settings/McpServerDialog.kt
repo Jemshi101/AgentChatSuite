@@ -13,13 +13,13 @@ import com.intellij.ui.dsl.listCellRenderer.textListCellRenderer
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.ui.components.JBTextArea
 import com.intellij.ui.components.JBTextField
+import `in`.bleuphoenix.agentchat.agent.McpOAuth
+import `in`.bleuphoenix.agentchat.agent.McpScope
+import `in`.bleuphoenix.agentchat.agent.McpServer
+import `in`.bleuphoenix.agentchat.agent.McpStore
+import `in`.bleuphoenix.agentchat.agent.McpTransport
 import `in`.bleuphoenix.agentchat.cli.ClaudeMcpStore
 import `in`.bleuphoenix.agentchat.cli.McpKeys
-import `in`.bleuphoenix.agentchat.cli.McpStore
-import `in`.bleuphoenix.agentchat.cli.McpOAuth
-import `in`.bleuphoenix.agentchat.cli.McpScope
-import `in`.bleuphoenix.agentchat.cli.McpServer
-import `in`.bleuphoenix.agentchat.cli.McpTransport
 import org.jetbrains.annotations.VisibleForTesting
 import javax.swing.JComponent
 

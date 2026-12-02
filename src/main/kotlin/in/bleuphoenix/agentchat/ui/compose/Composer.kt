@@ -53,10 +53,10 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import `in`.bleuphoenix.agentchat.ui.ChatState
 import `in`.bleuphoenix.agentchat.ui.ContextMessage
 import `in`.bleuphoenix.agentchat.ui.DebugMode
-import `in`.bleuphoenix.agentchat.ui.PermissionMode
 import `in`.bleuphoenix.agentchat.ui.VoicePhase
 import org.jetbrains.jewel.foundation.theme.JewelTheme
 import org.jetbrains.jewel.ui.component.PopupMenu

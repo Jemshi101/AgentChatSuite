@@ -7,8 +7,8 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.unit.Density
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
 import `in`.bleuphoenix.agentchat.ui.compose.ChatActions
 import `in`.bleuphoenix.agentchat.ui.compose.Composer
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme

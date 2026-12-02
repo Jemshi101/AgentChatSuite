@@ -1,6 +1,6 @@
 package `in`.bleuphoenix.agentchat.ui
 
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
 
 /**
  * The parts of a message the chat colors: `/command`s the CLI offers (commands and skills) and `@file` mentions, each

@@ -20,9 +20,9 @@ import com.intellij.ui.table.TableView
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.ListTableModel
 import `in`.bleuphoenix.agentchat.agent.AgentBackend
+import `in`.bleuphoenix.agentchat.agent.McpServer
+import `in`.bleuphoenix.agentchat.agent.McpStore
 import `in`.bleuphoenix.agentchat.backends.AgentBackends
-import `in`.bleuphoenix.agentchat.cli.McpServer
-import `in`.bleuphoenix.agentchat.cli.McpStore
 import java.awt.Component
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent

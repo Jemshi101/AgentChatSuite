@@ -35,12 +35,12 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import `in`.bleuphoenix.agentchat.agent.TaskStatus
 import `in`.bleuphoenix.agentchat.review.FileReview
 import `in`.bleuphoenix.agentchat.ui.BackgroundStatus
 import `in`.bleuphoenix.agentchat.ui.BackgroundTask
 import `in`.bleuphoenix.agentchat.ui.ChatState
 import `in`.bleuphoenix.agentchat.ui.TaskEntry
-import `in`.bleuphoenix.agentchat.ui.TaskStatus
 import `in`.bleuphoenix.agentchat.ui.ToolItem
 import `in`.bleuphoenix.agentchat.ui.ToolStatus
 import org.jetbrains.jewel.ui.component.Text

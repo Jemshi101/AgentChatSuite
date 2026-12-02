@@ -3,10 +3,10 @@ package `in`.bleuphoenix.agentchat.cli
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
-import `in`.bleuphoenix.agentchat.ui.AlwaysAllowOption
-import `in`.bleuphoenix.agentchat.ui.McpStatus
-import `in`.bleuphoenix.agentchat.ui.PermissionMode
-import `in`.bleuphoenix.agentchat.ui.TaskStatus
+import `in`.bleuphoenix.agentchat.agent.AlwaysAllowOption
+import `in`.bleuphoenix.agentchat.agent.McpStatus
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.TaskStatus
 
 /**
  * Turns the Claude CLI's stream-json events (see docs/PROTOCOL.md), and the entries of its session transcripts,

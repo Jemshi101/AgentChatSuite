@@ -34,9 +34,9 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import `in`.bleuphoenix.agentchat.agent.ModelOption
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.Effort
-import `in`.bleuphoenix.agentchat.cli.ModelOption
 import `in`.bleuphoenix.agentchat.ui.QueuedMessage
 import `in`.bleuphoenix.agentchat.ui.SlashState
 import org.jetbrains.jewel.ui.component.PopupMenu

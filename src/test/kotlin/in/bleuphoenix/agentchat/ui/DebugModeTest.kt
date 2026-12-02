@@ -1,5 +1,6 @@
 package `in`.bleuphoenix.agentchat.ui
 
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test

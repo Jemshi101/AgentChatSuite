@@ -3,9 +3,12 @@ package `in`.bleuphoenix.agentchat.ui
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.AlwaysAllowOption
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
+import `in`.bleuphoenix.agentchat.agent.TaskStatus
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.ClaudeEventTranslator
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
 import `in`.bleuphoenix.agentchat.review.ReviewState
 
 /**

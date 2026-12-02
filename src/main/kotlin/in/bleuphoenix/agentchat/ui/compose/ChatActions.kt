@@ -1,17 +1,17 @@
 package `in`.bleuphoenix.agentchat.ui.compose
 
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
-import `in`.bleuphoenix.agentchat.history.SessionInfo
+import `in`.bleuphoenix.agentchat.agent.AlwaysAllowOption
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.SessionInfo
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import `in`.bleuphoenix.agentchat.ide.FileMatch
 import `in`.bleuphoenix.agentchat.review.FileReview
 import `in`.bleuphoenix.agentchat.ui.Attachment
 import `in`.bleuphoenix.agentchat.ui.TextAttachment
 import `in`.bleuphoenix.agentchat.ui.UserItem
 import `in`.bleuphoenix.agentchat.ui.LoginItem
-import `in`.bleuphoenix.agentchat.ui.AlwaysAllowOption
 import `in`.bleuphoenix.agentchat.ui.PermissionItem
 import `in`.bleuphoenix.agentchat.ui.QueuedMessage
-import `in`.bleuphoenix.agentchat.ui.PermissionMode
 import `in`.bleuphoenix.agentchat.ui.PlanItem
 import `in`.bleuphoenix.agentchat.ui.BackgroundTask
 import `in`.bleuphoenix.agentchat.ui.ToolItem

@@ -1,14 +1,11 @@
 package `in`.bleuphoenix.agentchat.cli
 
 import com.google.gson.JsonParser
+import `in`.bleuphoenix.agentchat.agent.RuleFile
 import `in`.bleuphoenix.agentchat.agent.RuleFiles
+import `in`.bleuphoenix.agentchat.agent.RuleKind
 import `in`.bleuphoenix.agentchat.history.ChatHistory
 import java.io.File
-
-// Moved to the agent API; the old names stay for the Claude adapter and the settings pages.
-typealias RuleKind = `in`.bleuphoenix.agentchat.agent.RuleKind
-typealias RuleFile = `in`.bleuphoenix.agentchat.agent.RuleFile
-typealias RuleLayout = `in`.bleuphoenix.agentchat.agent.RuleLayout
 
 /**
  * Finds the instructions and memory Claude Code loads for a project: CLAUDE.md files (yours, the project's and its

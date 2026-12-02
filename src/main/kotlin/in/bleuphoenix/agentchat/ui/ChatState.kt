@@ -7,9 +7,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.google.gson.JsonObject
-import `in`.bleuphoenix.agentchat.cli.ModelOption
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
-import `in`.bleuphoenix.agentchat.history.SessionInfo
+import `in`.bleuphoenix.agentchat.agent.AlwaysAllowOption
+import `in`.bleuphoenix.agentchat.agent.McpStatus
+import `in`.bleuphoenix.agentchat.agent.ModelOption
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.SessionInfo
+import `in`.bleuphoenix.agentchat.agent.SignInText
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
+import `in`.bleuphoenix.agentchat.agent.TaskStatus
 import `in`.bleuphoenix.agentchat.review.ReviewState
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import `in`.bleuphoenix.agentchat.ide.FileMatch
@@ -162,12 +167,6 @@ class MentionState(val query: String, val start: Int, val results: List<FileMatc
  * message, more when it's typed later on.
  */
 class SlashState(val query: String, val results: List<SlashCommand>, val selected: Int = 0, val start: Int = 0)
-
-// Moved to the agent API; the old names stay for the chat's code.
-typealias McpStatus = `in`.bleuphoenix.agentchat.agent.McpStatus
-typealias TaskStatus = `in`.bleuphoenix.agentchat.agent.TaskStatus
-typealias AlwaysAllowOption = `in`.bleuphoenix.agentchat.agent.AlwaysAllowOption
-typealias SignInText = `in`.bleuphoenix.agentchat.agent.SignInText
 
 /** A message waiting for the agent to finish the current turn. */
 class QueuedMessage(val key: String, val text: String, val attachments: List<Attachment>)

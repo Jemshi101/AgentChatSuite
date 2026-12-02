@@ -5,7 +5,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import `in`.bleuphoenix.agentchat.ui.MessageTokens
 
 /** Commands and skills in Claude's orange, files in the link color, each on a faint tint of its color. */

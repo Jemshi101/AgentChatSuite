@@ -1,5 +1,7 @@
 package `in`.bleuphoenix.agentchat.ui
 
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+
 /**
  * Debug mode, as in Cursor: Claude lists hypotheses for a bug, adds logging to test them and stops with
  * `<reproduction_steps>`. The user reproduces the bug and presses Proceed; Claude reads the logs and fixes the cause it

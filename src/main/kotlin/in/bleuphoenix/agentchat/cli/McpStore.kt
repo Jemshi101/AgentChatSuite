@@ -1,8 +1,9 @@
 package `in`.bleuphoenix.agentchat.cli
 
-// Moved to the agent API; the old names stay for the settings pages.
-typealias McpStore = `in`.bleuphoenix.agentchat.agent.McpStore
-typealias JsonMcpStore = `in`.bleuphoenix.agentchat.agent.JsonMcpStore
+import `in`.bleuphoenix.agentchat.agent.McpScope
+import `in`.bleuphoenix.agentchat.agent.McpServer
+import `in`.bleuphoenix.agentchat.agent.McpStore
+import `in`.bleuphoenix.agentchat.agent.McpTransport
 
 /** Claude Code's servers, changed with `claude mcp`, with API keys in the keychain. */
 object ClaudeMcpStore : McpStore {

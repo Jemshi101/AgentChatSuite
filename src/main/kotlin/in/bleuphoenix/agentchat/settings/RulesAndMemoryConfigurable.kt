@@ -23,11 +23,11 @@ import com.intellij.ui.table.TableView
 import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.ListTableModel
 import `in`.bleuphoenix.agentchat.agent.AgentBackend
+import `in`.bleuphoenix.agentchat.agent.RuleFile
+import `in`.bleuphoenix.agentchat.agent.RuleKind
+import `in`.bleuphoenix.agentchat.agent.RuleLayout
 import `in`.bleuphoenix.agentchat.backends.AgentBackends
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
-import `in`.bleuphoenix.agentchat.cli.RuleFile
-import `in`.bleuphoenix.agentchat.cli.RuleKind
-import `in`.bleuphoenix.agentchat.cli.RuleLayout
 import `in`.bleuphoenix.agentchat.cli.RulesAndMemory
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent

@@ -8,9 +8,9 @@ import com.google.gson.JsonParser
 import com.intellij.openapi.diagnostic.logger
 import `in`.bleuphoenix.agentchat.agent.AgentSession
 import `in`.bleuphoenix.agentchat.agent.McpControl
+import `in`.bleuphoenix.agentchat.agent.McpStatus
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
-import `in`.bleuphoenix.agentchat.ui.McpStatus
-import `in`.bleuphoenix.agentchat.ui.PermissionMode
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.UUID

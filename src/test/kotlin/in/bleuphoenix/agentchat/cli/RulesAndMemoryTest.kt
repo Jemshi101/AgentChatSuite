@@ -1,5 +1,6 @@
 package `in`.bleuphoenix.agentchat.cli
 
+import `in`.bleuphoenix.agentchat.agent.RuleKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

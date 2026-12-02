@@ -10,7 +10,9 @@ import com.intellij.openapi.util.Disposer
 import com.intellij.openapi.vfs.newvfs.impl.VfsRootAccess
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.text.TextRange
-import `in`.bleuphoenix.agentchat.cli.SlashCommand
+import `in`.bleuphoenix.agentchat.agent.McpStatus
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import `in`.bleuphoenix.agentchat.review.ReviewService
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.File

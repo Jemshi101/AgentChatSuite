@@ -3,6 +3,9 @@ package `in`.bleuphoenix.agentchat.ui
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.McpStatus
+import `in`.bleuphoenix.agentchat.agent.PermissionMode
+import `in`.bleuphoenix.agentchat.agent.TaskStatus
 import `in`.bleuphoenix.agentchat.review.ReviewState
 import `in`.bleuphoenix.agentchat.ui.compose.compactedLabel
 import org.junit.Assert.assertEquals

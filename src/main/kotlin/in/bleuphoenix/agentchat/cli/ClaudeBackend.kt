@@ -4,7 +4,10 @@ import com.intellij.execution.configurations.GeneralCommandLine
 import `in`.bleuphoenix.agentchat.agent.AgentBackend
 import `in`.bleuphoenix.agentchat.agent.AgentSession
 import `in`.bleuphoenix.agentchat.agent.AgentSignIn
+import `in`.bleuphoenix.agentchat.agent.CommandFolders
+import `in`.bleuphoenix.agentchat.agent.McpStore
 import `in`.bleuphoenix.agentchat.agent.OneShot
+import `in`.bleuphoenix.agentchat.agent.RuleLayout
 import `in`.bleuphoenix.agentchat.agent.SignInText
 import `in`.bleuphoenix.agentchat.history.ChatHistory
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings

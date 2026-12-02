@@ -3,11 +3,11 @@ package `in`.bleuphoenix.agentchat.settings
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.ui.components.JBPasswordField
 import com.intellij.util.ui.UIUtil
+import `in`.bleuphoenix.agentchat.agent.McpOAuth
+import `in`.bleuphoenix.agentchat.agent.McpScope
+import `in`.bleuphoenix.agentchat.agent.McpServer
+import `in`.bleuphoenix.agentchat.agent.McpTransport
 import `in`.bleuphoenix.agentchat.cli.McpKeys
-import `in`.bleuphoenix.agentchat.cli.McpOAuth
-import `in`.bleuphoenix.agentchat.cli.McpScope
-import `in`.bleuphoenix.agentchat.cli.McpServer
-import `in`.bleuphoenix.agentchat.cli.McpTransport
 
 /** The add/edit dialog builds headless and turns what's typed into a server with its key kept out of the config. */
 class McpServerDialogTest : BasePlatformTestCase() {

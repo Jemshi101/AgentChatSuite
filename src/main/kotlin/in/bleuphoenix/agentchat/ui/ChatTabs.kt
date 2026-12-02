@@ -15,7 +15,7 @@ import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.util.Disposer
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.UIUtil
-import `in`.bleuphoenix.agentchat.history.SessionInfo
+import `in`.bleuphoenix.agentchat.agent.SessionInfo
 import `in`.bleuphoenix.agentchat.ui.compose.ChatTabStrip
 import org.jetbrains.jewel.bridge.JewelComposePanel
 import java.awt.BorderLayout

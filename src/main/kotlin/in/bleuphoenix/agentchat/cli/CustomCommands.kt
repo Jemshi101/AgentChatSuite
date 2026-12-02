@@ -1,5 +1,6 @@
 package `in`.bleuphoenix.agentchat.cli
 
+import `in`.bleuphoenix.agentchat.agent.CommandFolders
 import java.io.File
 
 /** Where a custom command lives: the project's `.claude/commands` or the user's, for every project. */
@@ -25,9 +26,6 @@ data class CustomCommand(
     val summary: String
         get() = description.ifBlank { body.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty() }
 }
-
-/** Moved to the agent API; the old name stays for the settings pages. */
-typealias CommandFolders = `in`.bleuphoenix.agentchat.agent.CommandFolders
 
 /**
  * Reads and writes custom commands: `.md` files in `<project>/.claude/commands` and in `~/.claude/commands` (or

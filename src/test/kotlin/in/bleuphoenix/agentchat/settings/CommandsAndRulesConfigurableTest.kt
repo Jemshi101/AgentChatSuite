@@ -4,9 +4,9 @@ import com.intellij.openapi.util.io.FileUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.ui.table.TableView
 import com.intellij.util.ui.UIUtil
+import `in`.bleuphoenix.agentchat.agent.RuleLayout
 import `in`.bleuphoenix.agentchat.cli.CommandScope
 import `in`.bleuphoenix.agentchat.cli.CustomCommand
-import `in`.bleuphoenix.agentchat.cli.RuleLayout
 import java.io.File
 
 /**

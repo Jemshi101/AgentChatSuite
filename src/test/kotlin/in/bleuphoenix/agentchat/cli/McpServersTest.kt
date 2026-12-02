@@ -1,5 +1,8 @@
 package `in`.bleuphoenix.agentchat.cli
 
+import `in`.bleuphoenix.agentchat.agent.McpScope
+import `in`.bleuphoenix.agentchat.agent.McpServer
+import `in`.bleuphoenix.agentchat.agent.McpTransport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
