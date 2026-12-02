@@ -113,7 +113,14 @@ class AcpLiveTest : BasePlatformTestCase() {
 
             // The chat is in the agent's history for this folder, and reopens with its messages.
             val id = session.sessionId!!
-            assertTrue("listed: $id", AcpHistory(profile).list(dir.path).any { it.id == id })
+            // Codex saves a session's listing a little after its turn ends.
+            val listedBy = System.currentTimeMillis() + 20_000
+            while (AcpHistory(profile).list(dir.path).none { it.id == id }) {
+                if (System.currentTimeMillis() > listedBy) fail("not listed: $id")
+                Thread.sleep(1_000)
+            }
+            // Codex lets one client use a session at a time: close this chat first, as closing its tab would.
+            Disposer.dispose(session)
             val reopened = mutableListOf<AgentEvent>()
             val past = AcpSession(profile, dir.path, object : AgentSession.Listener {
                 override fun onEvents(events: List<AgentEvent>) = synchronized(reopened) { reopened += events }.let { }

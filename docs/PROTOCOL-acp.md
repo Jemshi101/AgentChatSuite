@@ -247,15 +247,22 @@ From the CLI's help and its `instruction` / `mcp` commands:
 - **Print mode**: `copilot -p <prompt>`, `--output-format text | json` (JSONL); without allow rules its
   non-interactive mode denies tools. `--mode interactive | plan | autopilot`, `--model`, `--reasoning-effort`.
 
-Still to record, signed in: the session's modes and models, how plans and to-dos arrive, permission options, the
-edit `diff` content, and `-p --output-format json`'s shape. Until then `CopilotProfile` guesses the mode ids and reads
-print mode as plain text, and Copilot isn't in the agent picker (`runIde -Pagent=copilot` tries it).
+Signed in (2026-12-02) with an account that has no Copilot CLI access, `session/new` sends
+`available_commands_update` (`/permissions default|assisted|allow-all`, `/autopilot`, `/compact`, `/context`, …) and a
+"Connected Connectors could not be loaded" message, then fails with `-32603`
+"403 unauthorized: not authorized to use this Copilot feature" (`data.category: "permission_denied"`): the account needs
+a Copilot plan, or its organization's policy has the CLI off.
+
+Still to record, with an account that may use the CLI: the session's modes and models, how plans and to-dos arrive,
+permission options, the edit `diff` content, and `-p --output-format json`'s shape. Until then `CopilotProfile`
+guesses the mode ids and reads print mode as plain text, and Copilot isn't in the agent picker
+(`runIde -Pagent=copilot` tries it).
 
 ## OpenAI Codex (`codex-acp`)
 
 Codex CLI 0.172.0 and the community adapter `@agentclientprotocol/codex-acp` 2.12.1 (npm; it runs
-`codex app-server`). Not signed in: only the adapter's start-up and the CLI's own help are recorded so far.
-`codex-acp` takes no arguments; `--help` starts the server too.
+`codex app-server`). Recorded 2026-12-02, signed in with ChatGPT. `codex-acp` takes no arguments; `--help` starts the
+server too.
 
 `initialize` → `agentInfo: {"name": "@agentclientprotocol/codex-acp", "title": "Codex", "version": "2.12.1"}` and:
 
@@ -270,7 +277,44 @@ Codex CLI 0.172.0 and the community adapter `@agentclientprotocol/codex-acp` 2.1
 plus `_meta.steering.supported: true` (messages while it works). `authMethods`: `api-key` (OpenAI) and `chat-gpt`.
 Not signed in, `session/new` fails with `{"code": -32000, "message": "Authentication required"}`.
 
-Session `fork` and `title` would let the chat edit an earlier message and rename chats; not used until recorded.
+Session `fork` and `title` would let the chat edit an earlier message and rename chats; not used yet.
+
+### Start-up
+
+`session/new` takes `systemPrompt: {"mode": "append", "content": [text blocks]}` (the adapter rejects any other
+shape) and returns:
+
+- `modes`, which are sandboxes: `read-only` ("Requires approval to edit files"; in practice it refused to edit,
+  saying the workspace is read-only, and asked nothing), `workspace-write` (edits the workspace freely), `agent`
+  ("Auto review": asks only for actions it judges unsafe; the default) and `agent-full-access`.
+- `models`: ids that combine model and effort (`gpt-6-luna[medium]`), current `gpt-6-luna[medium]`.
+- `configOptions`: `model` (3), `reasoning_effort` (`low` … `max`, category `thought_level`), `mode`, and
+  `collaboration_mode` (`default` | `plan`): plan mode is this option, not a mode.
+
+Then `_auth/status_update` and `auth/status_update` notifications (the account's label and plan).
+
+### A turn
+
+- **Commands**: `tool_call` `kind: execute`, `rawInput: {"command", "cwd"}`, `content: [{"type": "terminal",
+  "terminalId"}]` (its own terminal, not the client's); the output comes in the update's
+  `_meta.terminal_output_delta.data` and the exit in `_meta.terminal_exit.exit_code` (or `rawOutput.exit_code`).
+- **Edits**: `apply_patch` sends `kind: edit`, "Editing files", with **snippet** `diff`s when it starts
+  (`oldText`/`newText` of the changed lines, `_meta.kind: "update" | "add" | "delete"`), and nothing when it
+  completes. The plugin puts each snippet's `oldText` back in place of its `newText` in the edited file to get the
+  file as it was. Small fixes it often makes with `sed` or `python` instead, which can't be reviewed; the plugin's
+  system prompt asks it to edit with apply_patch, which it then did.
+- **Permissions**: none asked in `agent` mode, for edits, `rm` or redirection.
+- **Plans**: with `collaboration_mode: plan` it explores, writes the plan in its reply, then sends
+  `session/request_permission` with `toolCall: {"kind": "switch_mode", "title": "Implement this plan?",
+  "rawInput": {"plan": "<markdown>"}}` and options `implement_plan` (allow_once) / `revise_plan` (reject_once).
+  Allowed, it switches `collaboration_mode` back to `default` and builds in the same turn.
+- `session/prompt`'s result has `usage` and `_meta.quota`.
+
+### History
+
+`session/list {"cwd"}` matches the **resolved** path: a session started in `/var/folders/…` is listed for
+`/private/var/folders/…` only. `session/load` replays the chat. A session open in one client can't be loaded in
+another ("This Codex session is in use by another Codex client").
 
 From the codex CLI:
 
@@ -284,24 +328,21 @@ From the codex CLI:
   `~/.codex/AGENTS.md`, per Codex's documentation; not yet checked here.
 - **Commands**: skills (`~/.codex/skills`), no command files.
 - **Print mode**: `codex exec [-|PROMPT]` reads the prompt from stdin, `--sandbox read-only`, `--ephemeral`,
-  `--json` for JSONL events, `-o` for the last message.
-
-Still to record, signed in: the session's modes and models, plans, permissions, edit content and `codex exec`'s
-output. Until then `CodexProfile` guesses the mode ids and reads print mode as plain text, and Codex isn't in the agent
-picker (`runIde -Pagent=codex` tries it).
+  `--json` for JSONL events, `-o` for the last message. Its stdout is only the final message; progress goes to
+  stderr.
 
 ## Across agents so far
 
-| | Cursor | Antigravity |
-|---|---|---|
-| Writes files and runs commands | itself | itself |
-| Review baseline | whole-file `diff` on the completed edit | the same |
-| Asks before edits | no (allowlist) | yes, in `default` mode |
-| Permission options | once, always, reject | allow, deny |
-| Modes | `agent`, `plan`, `ask` | `default`, `accept-edits`, `auto`, `plan` |
-| Effort | inside the model id | `thought_level` config option |
-| Plan approval | `cursor/create_plan` request | chat reply after `implementation_plan.md` |
-| To-dos | ACP `plan` updates | `update_steps` tool call |
-| Context usage | not reported | `usage_update` |
-| Request ids | numbers, starting at 0 | strings |
-| `session/list` | filtered by `cwd` | every folder |
+| | Cursor | Antigravity | Codex |
+|---|---|---|---|
+| Writes files and runs commands | itself | itself | itself |
+| Review baseline | whole-file `diff` on the completed edit | the same | snippet `diff`s when the edit starts |
+| Asks before edits | no (allowlist) | yes, in `default` mode | no (sandbox modes) |
+| Permission options | once, always, reject | allow, deny | allow once, reject once |
+| Modes | `agent`, `plan`, `ask` | `default`, `accept-edits`, `auto`, `plan` | `read-only`, `workspace-write`, `agent`, `agent-full-access` |
+| Effort | inside the model id | `thought_level` config option | `reasoning_effort` config option |
+| Plan approval | `cursor/create_plan` request | chat reply after `implementation_plan.md` | "Implement this plan?" permission request |
+| To-dos | ACP `plan` updates | `update_steps` tool call | not seen |
+| Context usage | not reported | `usage_update` | `usage_update` |
+| Request ids | numbers, starting at 0 | strings | numbers |
+| `session/list` | filtered by `cwd` | every folder | filtered by the resolved `cwd` |

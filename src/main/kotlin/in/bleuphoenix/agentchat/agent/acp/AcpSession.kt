@@ -129,6 +129,14 @@ class AcpSession(
         val params = JsonObject().apply {
             addProperty("cwd", workDir)
             add("mcpServers", JsonArray())
+            // Only to agents that offer it (codex-acp's sessionCapabilities.systemPrompt).
+            val prompt = profile.systemPrompt
+            if (prompt != null && capabilities.obj("sessionCapabilities")?.obj("systemPrompt") != null) {
+                add("systemPrompt", JsonObject().apply {
+                    addProperty("mode", "append")
+                    add("content", JsonArray().apply { add(textBlock(prompt)) })
+                })
+            }
         }
         val existing = sessionId
         if (existing != null) {
@@ -261,7 +269,18 @@ class AcpSession(
             val autoAcceptEdits = updatedPermissions?.any { it.isJsonObject && it.asJsonObject.str("mode") == "acceptEdits" } == true
             val buildMode = profile.buildMode(autoAcceptEdits)
             val chatMode = AgentEvent.ModeReported(if (autoAcceptEdits) "acceptEdits" else "default")
-            if (rpcId != null) {
+            if (allow) mode = PermissionMode.fromCli(chatMode.mode)
+            if (rpcId != null && request.options != null) {
+                // A plan the agent asked permission to carry out (Codex's "Implement this plan?"): it builds it in
+                // the same turn once allowed, in the mode the chat builds in.
+                if (allow) {
+                    applyAgentMode(started, buildMode)
+                    listener.onEvents(listOf(chatMode))
+                }
+                val options = request.options.mapNotNull { it.takeIf(JsonElement::isJsonObject)?.asJsonObject }
+                val chosen = options.firstOrNull { it.str("kind") == if (allow) "allow_once" else "reject_once" }
+                started.respond(rpcId, if (chosen == null) outcome("cancelled", null) else outcome("selected", chosen.str("optionId")))
+            } else if (rpcId != null) {
                 // The agent is waiting on its plan request: once it ends its turn, the build follows in the same turn.
                 if (allow) synchronized(lock) { followUp = buildMode to profile.buildPrompt(plan) }
                 started.respond(rpcId, profile.planAnswer(allow))
@@ -292,7 +311,24 @@ class AcpSession(
         connection?.takeIf { it.isAlive && sessionId != null }?.let { applyMode(it, mode) }
     }
 
-    private fun applyMode(started: AcpConnection, mode: PermissionMode) = applyAgentMode(started, profile.modeFor(mode))
+    private fun applyMode(started: AcpConnection, mode: PermissionMode) {
+        applyAgentMode(started, profile.modeFor(mode))
+        // Settings that go with the mode (Codex plans through its collaboration_mode option).
+        profile.modeOptions(mode).forEach { (option, value) ->
+            if (modeOptions[option] == value) return@forEach
+            runCatching {
+                started.call("session/set_config_option", JsonObject().apply {
+                    addProperty("sessionId", sessionId)
+                    addProperty("configId", option)
+                    addProperty("value", value)
+                }, SETTING_SECONDS)
+            }.onSuccess { modeOptions[option] = value }
+                .onFailure { LOG.warn("${profile.displayName} didn't set $option to $value", it) }
+        }
+    }
+
+    // The mode options last set, so they're only sent when they change.
+    private val modeOptions = ConcurrentHashMap<String, String>()
 
     @Synchronized
     private fun applyAgentMode(started: AcpConnection, target: String) {
@@ -433,8 +469,9 @@ class AcpSession(
             when {
                 method == "session/request_permission" -> {
                     val key = "acp-${requestKeys.incrementAndGet()}"
-                    pending[key] = Pending(id, options = params.arr("options"))
-                    listener.onEvents(listOf(translator.permission(key, params)))
+                    val event = translator.permission(key, params)
+                    pending[key] = Pending(id, options = params.arr("options"), plan = event is AgentEvent.PlanProposed)
+                    listener.onEvents(listOf(event))
                 }
                 method in profile.noticeRequests -> started.respond(id, JsonObject())
                 method == "fs/read_text_file" -> started.respond(id, readFile(params))

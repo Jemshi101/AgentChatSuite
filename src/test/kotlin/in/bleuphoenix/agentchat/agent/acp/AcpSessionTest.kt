@@ -118,6 +118,41 @@ class AcpSessionTest : BasePlatformTestCase() {
         assertEquals("val new = 1\n", file.readText())
     }
 
+    fun `test an edit reported as snippets (Codex) gets its file's text before it, for review`() {
+        val file = File(dir, "Greeting.kt").apply { writeText("package sample\n\nval old = 1\n") }
+        session.sendUserMessage("SNIPPET ${file.path}", emptyList())
+        awaitEvent<AgentEvent.TurnEnded>()
+
+        val finished = events.filterIsInstance<AgentEvent.ToolFinished>().single()
+        assertEquals(file.path, finished.filePath)
+        assertEquals("package sample\n\nval old = 1\n", finished.raw?.get("originalFile")?.asString)
+        assertEquals("package sample\n\nval new = 1\n", file.readText())
+    }
+
+    fun `test a command's output sent in its meta (Codex) is its result`() {
+        session.sendUserMessage("SHELL", emptyList())
+        awaitEvent<AgentEvent.TurnEnded>()
+
+        val finished = events.filterIsInstance<AgentEvent.ToolFinished>().single()
+        assertEquals("Greeting.kt", finished.text)
+        assertFalse(finished.isError)
+    }
+
+    fun `test a plan the agent asks permission to carry out (Codex) is a plan card, built in the same turn`() {
+        session.setMode(PermissionMode.CHOICES.first { it.id == "plan" })
+        session.sendUserMessage("PLANASK", emptyList())
+        val plan = awaitEvent<AgentEvent.PlanProposed>()
+        assertEquals("# Add farewell\n\nAdd farewell(name).", plan.plan)
+        assertTrue("not shown as a permission prompt", events.none { it is AgentEvent.PermissionRequested })
+
+        session.answerPermission(plan.requestId, true, plan.input)
+        awaitTurns(1)
+
+        assertEquals("implement_plan", answers().single().getAsJsonObject("outcome").get("optionId").asString)
+        assertEquals("Built.", events.filterIsInstance<AgentEvent.TextDelta>().joinToString("") { it.text })
+        assertEquals(AgentEvent.ModeReported("default"), events.filterIsInstance<AgentEvent.ModeReported>().single())
+    }
+
     fun `test allowing a permission request picks allow once`() {
         session.sendUserMessage("ASK", emptyList())
         val request = awaitEvent<AgentEvent.PermissionRequested>()

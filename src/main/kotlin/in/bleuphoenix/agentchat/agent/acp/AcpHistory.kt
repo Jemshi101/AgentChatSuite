@@ -32,8 +32,11 @@ class AcpHistory(private val profile: AcpProfile) {
         return try {
             val init = connection.call("initialize", AcpSession.initializeParams(), TIMEOUT_SECONDS).asJsonObject
             if (init.obj("agentCapabilities")?.obj("sessionCapabilities")?.obj("list") == null) return emptyList()
-            val result = connection.call("session/list", JsonObject().apply { addProperty("cwd", projectPath) }, TIMEOUT_SECONDS)
-            sessions(result.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject(), projectPath, profile.id)
+            // Codex matches the resolved path (/private/var/… on macOS), others may match the path as given: ask both.
+            listOf(canonical(projectPath), projectPath).distinct().flatMap { cwd ->
+                val result = connection.call("session/list", JsonObject().apply { addProperty("cwd", cwd) }, TIMEOUT_SECONDS)
+                sessions(result.takeIf { it.isJsonObject }?.asJsonObject ?: JsonObject(), projectPath, profile.id)
+            }.distinctBy { it.id }.sortedByDescending { it.updated }
         } catch (e: Exception) {
             LOG.info("${profile.displayName} didn't list its sessions: ${e.message}")
             emptyList()

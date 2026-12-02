@@ -64,8 +64,8 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
-              <li>0.1.0: First version of Agent Chat Suite, based on Claude Chat Suite 2.53.1, with Cursor and
-                  Antigravity in preview beside Claude Code, through the Agent Client Protocol: chat, permission
+              <li>0.1.0: First version of Agent Chat Suite, based on Claude Chat Suite 2.53.1, with Cursor,
+                  Antigravity and OpenAI Codex in preview beside Claude Code, through the Agent Client Protocol: chat, permission
                   prompts, review of every edit, modes, plans, each agent's own models, history, sign-in, Edit with…,
                   Apply and commit messages. Pick the agent per chat in the message box; the MCP, Commands and Rules
                   pages show each agent's own files. Its own plugin ID, tool window, actions, settings and MCP keys,

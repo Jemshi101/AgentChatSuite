@@ -10,9 +10,9 @@ time.
 |---|---|---|---|
 | Claude Code | Native stream-json with stdio control requests | `claude -p --input-format stream-json --output-format stream-json …` | Richest: effort, compaction, forking, plan mode. See `PROTOCOL.md`. |
 | Cursor | ACP (JSON-RPC 2.0 over stdio) | `agent acp` | Also has `agent -p --output-format stream-json`. |
-| GitHub Copilot | ACP | `copilot --acp` | Public preview; tolerate unknown fields. Profile prepared from its handshake (`CopilotProfile`); not in the picker until a signed-in session is recorded. |
+| GitHub Copilot | ACP | `copilot --acp` | Public preview; tolerate unknown fields. Profile prepared from its handshake (`CopilotProfile`); signed in, the account here gets "403 not authorized to use this Copilot feature", so it's not in the picker until a session with CLI access is recorded. |
 | Antigravity | ACP | `agy acp` (`--login` signs in) | Antigravity CLI 1.5.0+. The `agy` that ships with the Antigravity editor (v1.107 here) is the editor launcher, not the agent CLI: detect it and reject it. |
-| OpenAI Codex | ACP through the `codex-acp` adapter | `codex-acp` (`npm install -g @agentclientprotocol/codex-acp`) | Profile prepared from the adapter's handshake (`CodexProfile`, MCP through `codex mcp`); not in the picker until a signed-in session is recorded. The Codex CLI has no ACP mode of its own; the adapter (agentclientprotocol/codex-acp, formerly zed-industries/codex-acp) runs `codex app-server` and translates. Fallback: talk to `codex app-server` (Codex's own JSON-RPC over stdio) directly. |
+| OpenAI Codex | ACP through the `codex-acp` adapter | `codex-acp` (`npm install -g @agentclientprotocol/codex-acp`) | Recorded signed in and in the picker (`CodexProfile`: sandbox modes, plans through `collaboration_mode`, review from its apply_patch snippets, MCP through `codex mcp`). The Codex CLI has no ACP mode of its own; the adapter (agentclientprotocol/codex-acp, formerly zed-industries/codex-acp) runs `codex app-server` and translates. Fallback: talk to `codex app-server` (Codex's own JSON-RPC over stdio) directly. |
 
 Four of the five speak ACP (Codex through its adapter), so one ACP client covers them; Claude keeps its native adapter.
 
@@ -24,8 +24,8 @@ packages as they are):
 - `agent`: the agent API: `AgentBackend`, `AgentSession`, `AgentEvent`, `OneShot`, `AgentSignIn`, and the types they
   carry (`PermissionMode`, `ModelOption`, `SlashCommand`, `SessionInfo`, MCP, rules and command folders). Imports
   nothing from the rest of the plugin.
-- `agent.acp`: the ACP client and the agent profiles (`CursorProfile`, `AntigravityProfile`; Copilot and Codex
-  later). Imports only `agent`.
+- `agent.acp`: the ACP client and the agent profiles (`CursorProfile`, `AntigravityProfile`, `CodexProfile`;
+  `CopilotProfile` prepared). Imports only `agent`.
 - `cli`: the Claude Code adapter (`ClaudeBackend`, `ClaudeSession`, `ClaudeEventTranslator`) and Claude's files.
 - `backends`: `AgentBackends`, the list of agents.
 - `ui`, `settings`, `review`, `plan`, … : the plugin, importing the `agent` types directly.
@@ -70,8 +70,8 @@ calls, and open editors are refreshed from disk when an edit completes.
 | Context ring | as today | `usage_update` (Antigravity) |
 | History | `~/.claude/projects` transcripts | `session/list` (filtered by `cwd` in the plugin) / `session/load` / `session/resume` where offered, else the plugin's own store |
 | Rules and memory | `CLAUDE.md`, memory | `AGENTS.md` (also Codex's), `.cursor/rules`, `.github/copilot-instructions.md`, Antigravity rules |
-| Commands | `.claude/commands` | `.cursor/commands`, Copilot prompt files, Antigravity workflows, Codex prompts (`~/.codex/prompts`) |
-| MCP servers page | `claude mcp` | each agent's MCP config file (Codex: `~/.codex/config.toml`) |
+| Commands | `.claude/commands` | `.cursor/commands`; Copilot's, Antigravity's and Codex's are skills, not listed |
+| MCP servers page | `claude mcp` | each agent's MCP config file; Codex's through `codex mcp` (`~/.codex/config.toml`) |
 | Sign-in | `claude auth login` | `agent login`, Copilot `/login`, `agy acp --login`, `codex login` |
 | Edit with…, Apply, commit message, Fix | `claude -p` | each CLI's print mode (Codex: `codex exec`), or a tool-less ACP session |
 
@@ -85,7 +85,7 @@ ring (when usage is reported), keymap bridging.
 | 0. Setup and spike | Repository with its own identity (done). Cursor and Antigravity recorded (done). Copilot and Codex are installed but deferred until there are accounts to record them with; phase 1 and 2 go ahead without them. Install the Cursor, Copilot, Antigravity and Codex CLIs (Codex with the `codex-acp` adapter); record real ACP sessions into `docs/PROTOCOL-acp.md`; for Codex, also record a `codex app-server` session and decide between the adapter and talking to it directly; confirm the feature mapping; try Android Studio's own agent window (Rabbit 2) and note what it already covers. | Protocol notes written, mapping confirmed, Codex transport chosen |
 | 1. Refactor | Package rename (done). `AgentEvent` (done: `ChatEventReducer` applies only `AgentEvent`s; `ClaudeEventTranslator` turns stream-json into them). `AgentBackend` / `AgentSession` (done: `ChatPanel` talks to an `AgentSession` from `ClaudeBackend` and receives `AgentEvent`s; MCP control is the optional `McpControl`). The agent boundary (done: packages and `AgentBoundaryTest` instead of Gradle modules) | All tests pass; Claude chats behave as in Claude Chat Suite 2.53.1 |
 | 2. ACP client + Cursor | ACP client, client-side fs/terminal, review via `fs/write`, Cursor profile. Started: `agent/acp` has the connection, translator, session and the Cursor and Antigravity profiles (review from `diff` content, permissions, modes, effort, both plan flows); `AcpSessionTest` covers it against a fake agent and `AcpLiveTest` against the real CLIs (`-Pagentchat.liveAcp=cursor,antigravity`); Settings → New Chats → Agent picks the agent for new chats (`./gradlew runIde -Pagent=cursor` overrides it); each agent's own models fill the model picker, with Antigravity's thinking levels as effort. History: each agent's `session/list` (this project's chats only) fills the history and recent chats, and a past chat reopens with `session/load`, replayed into the chat without its old edits going to review; ACP chats can't be renamed or deleted from the chat. Sign-in: an agent that isn't signed in gets its own sign-in card (`agent login`, `agy acp --login` with the code pasted in the card), which sends the message again. The MCP Servers, Commands and Rules & Memory pages have an agent selector: Cursor's `mcp.json`, `.cursor/commands`, `AGENTS.md` and `.cursor/rules`; Antigravity's `~/.gemini/config/mcp_config.json` and `GEMINI.md` / `AGENTS.md` (its commands are skills, not listed). Checked in Android Studio with both agents (runIde, `-Pagent`, a test script). Edit with…, Apply and commit messages use the agent for new chats through its print mode (`OneShot`: `claude -p` without tools, `agent -p --mode ask`, `agy -p=…` in its asking mode). Still to do: client-side terminal, when an agent that asks for it is recorded | Chat, permissions, review and modes work with Cursor |
-| 3. Copilot, Antigravity and Codex | Their profiles, sign-in, rules, commands and MCP providers | Same as phase 2 for all three |
+| 3. Copilot, Antigravity and Codex | Their profiles, sign-in, rules, commands and MCP providers. Antigravity and Codex done (live tests pass); Copilot prepared, waiting for an account with CLI access | Same as phase 2 for all three |
 | 4. Agent UI | Agent picker per chat (done: a chip in the message box, until the chat starts; the choice sticks for new chats), per-agent settings pages (done: agent selector on MCP, Commands, Rules), installed agents (done: the picker marks agents whose CLI isn't found and gives the install command; the welcome screen says so for the chat's own agent) | Every row of the mapping works or is hidden |
 | 5. Release | Icon, screenshots, Marketplace listing, Windows checks. Done: the plugin's own violet (icon, accents, headings) instead of Claude's orange; listing text and 0.1.0 notes for three agents; screenshots redrawn across the agents (`AGENTCHAT_SCREENSHOTS=1`); Windows PATH lookup tries `.exe` / `.cmd` / `.bat`. Still to do: try Cursor and Antigravity on Windows (their install locations there), sign and upload (needs the signing certificate and a Marketplace token in the environment) | `verifyPlugin` reports Compatible; first upload made |
 

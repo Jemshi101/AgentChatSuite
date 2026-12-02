@@ -74,7 +74,7 @@ class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
                 comboBox(AgentBackends.ALL, textListCellRenderer { it?.displayName })
                     .bindItem({ AgentBackends.byId(options.agent) }, { options.agent = it?.id ?: ClaudeBackend.id })
                     .comment(
-                        "Cursor and Antigravity are in preview: chat, permissions, review, modes, plans, history and sign-in " +
+                        "Cursor, Antigravity and Codex are in preview: chat, permissions, review, modes, plans, history and sign-in " +
                             "work, each with its own models; the MCP, Commands and Rules pages switch between agents. The " +
                             "settings below are Claude Code's.",
                     )

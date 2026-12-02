@@ -7,9 +7,9 @@
         the agent CLIs you already use, with your own sign-in, rules, skills and MCP servers, and every change an agent
         makes lands in the editor where you can review it one by one.</p>
 
-        <p>Supported agents: <b>Claude Code</b>, and in preview <b>Cursor</b> and <b>Antigravity</b> (through the
-        Agent Client Protocol). Pick the agent for each new chat in its message box. GitHub Copilot and OpenAI Codex
-        are planned.</p>
+        <p>Supported agents: <b>Claude Code</b>, and in preview <b>Cursor</b>, <b>Antigravity</b> and
+        <b>OpenAI Codex</b> (through the Agent Client Protocol). Pick the agent for each new chat in its message box.
+        GitHub Copilot is planned.</p>
 
         <h3>Features</h3>
         <ul>
@@ -39,8 +39,9 @@
         <ol>
           <li>Install an agent CLI: Claude Code 2.1 or later (<code>curl -fsSL https://claude.ai/install.sh | bash</code>
               on macOS and Linux, <code>irm https://claude.ai/install.ps1 | iex</code> in PowerShell on Windows), the
-              Cursor CLI (<code>curl https://cursor.com/install -fsS | bash</code>) or the Antigravity CLI
-              (<code>curl -fsSL https://antigravity.google/cli/install.sh | bash</code>).</li>
+              Cursor CLI (<code>curl https://cursor.com/install -fsS | bash</code>), the Antigravity CLI
+              (<code>curl -fsSL https://antigravity.google/cli/install.sh | bash</code>) or Codex with its ACP adapter
+              (<code>npm install -g @openai/codex @agentclientprotocol/codex-acp</code>).</li>
           <li>Open the <b>Agent Chat</b> tool window on the right, pick the agent under the message box, and sign in
               from the chat if needed.</li>
           <li>Options are in <b>Settings | Tools | Agent Chat Suite</b>, where <b>New Chats → Agent</b> sets the

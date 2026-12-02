@@ -96,6 +96,35 @@ def prompt(rid, text):
                 "content": [{"type": "diff", "path": path, "newText": plan}]})
         update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Please review the plan."}})
         end(rid)
+    elif text.startswith("SNIPPET "):
+        # Codex's apply_patch: snippets of the change when it starts, nothing when it completes.
+        path = text[8:].strip()
+        old = open(path).read()
+        update({"sessionUpdate": "tool_call", "toolCallId": "patch-1", "kind": "edit", "title": "Editing files", "status": "in_progress",
+                "content": [{"type": "diff", "path": path, "oldText": "val old", "newText": "val new", "_meta": {"kind": "update"}}]})
+        open(path, "w").write(old.replace("val old", "val new"))
+        update({"sessionUpdate": "tool_call_update", "toolCallId": "patch-1", "status": "completed"})
+        end(rid)
+    elif text == "SHELL":
+        # Codex's commands: output and exit code in _meta.
+        update({"sessionUpdate": "tool_call", "toolCallId": "exec-1", "kind": "execute", "title": "ls", "status": "in_progress",
+                "rawInput": {"command": "ls"}, "content": [{"type": "terminal", "terminalId": "exec-1"}]})
+        update({"sessionUpdate": "tool_call_update", "toolCallId": "exec-1", "status": "completed",
+                "_meta": {"terminal_output_delta": {"data": "Greeting.kt\n", "terminal_id": "exec-1"},
+                          "terminal_exit": {"exit_code": 0, "signal": None, "terminal_id": "exec-1"}}})
+        end(rid)
+    elif text == "PLANASK":
+        # Codex's plan: a permission request to leave plan mode; allowed, it builds in the same turn.
+        def answered(result):
+            outcome = result.get("outcome", {})
+            if outcome.get("optionId") == "implement_plan":
+                update({"sessionUpdate": "agent_message_chunk", "content": {"type": "text", "text": "Built."}})
+            end(rid)
+        ask("session/request_permission", {"sessionId": SESSION,
+            "toolCall": {"toolCallId": "plan-review:1", "kind": "switch_mode", "status": "pending", "title": "Implement this plan?",
+                         "rawInput": {"plan": "# Add farewell\n\nAdd farewell(name)."}},
+            "options": [{"optionId": "implement_plan", "name": "Yes, implement this plan", "kind": "allow_once"},
+                        {"optionId": "revise_plan", "name": "No, and tell Codex what to do differently", "kind": "reject_once"}]}, answered)
     elif text == "WAIT":
         held.append(rid)
     else:

@@ -18,11 +18,21 @@ import `in`.bleuphoenix.agentchat.agent.TaskStatus
  * read-only approval and Ask mode work as they do for Claude. A finished edit reports the file before the change as
  * `originalFile`, as Claude's `tool_use_result` does.
  */
-class AcpTranslator {
+class AcpTranslator(
+    /** A file's text now, for edits reported as snippets (Codex); null when it can't be read. */
+    private val readFile: (String) -> String? = { path -> runCatching { java.io.File(path).readText() }.getOrNull() },
+) {
 
     private class Tool(var kind: String?, var title: String?, var rawInput: JsonObject?, var locations: JsonArray?) {
         var started = false
         var finished = false
+
+        /** `diff` content sent before the call finished: Codex's snippets of the change, applied once it finishes. */
+        var hunks: List<JsonObject> = emptyList()
+
+        /** A command's output and exit code, as Codex streams them in `_meta`. */
+        val output = StringBuilder()
+        var exitCode: Int? = null
     }
 
     private val tools = HashMap<String, Tool>()
@@ -123,9 +133,25 @@ class AcpTranslator {
             )
         }
         val status = update.str("status")
-        if ((status == "completed" || status == "failed") && !tool.finished) {
+        val done = status == "completed" || status == "failed"
+        if (!done && !tool.finished) diffs(update).takeIf { it.isNotEmpty() }?.let { tool.hunks = it }
+        update.obj("_meta")?.let { meta ->
+            meta.obj("terminal_output_delta")?.str("data")?.let(tool.output::append)
+            meta.obj("terminal_exit")?.long("exit_code")?.let { tool.exitCode = it.toInt() }
+        }
+        update.obj("rawOutput")?.long("exit_code")?.let { tool.exitCode = it.toInt() }
+        if (done && !tool.finished) {
             tool.finished = true
+            val text = resultText(update).ifEmpty { tool.output.toString().trimEnd() }
+            val isError = status == "failed" || (tool.kind == "execute" && tool.exitCode?.let { it != 0 } == true)
             val diff = diff(update)
+            if (diff == null && tool.hunks.isNotEmpty() && !replaying) {
+                // Snippets of the change (Codex's apply_patch): each file's text before it, worked back from now.
+                tool.hunks.groupBy { it.str("path") }.forEach { (path, hunks) ->
+                    out += AgentEvent.ToolFinished(id, text, isError, raw = path?.let { before(it, hunks) }, filePath = path)
+                }
+                return
+            }
             val raw = diff?.takeUnless { replaying }?.let { d ->
                 JsonObject().apply {
                     val old = d.str("oldText")
@@ -134,17 +160,42 @@ class AcpTranslator {
             }
             out += AgentEvent.ToolFinished(
                 id = id,
-                text = resultText(update),
-                isError = status == "failed",
+                text = text,
+                isError = isError,
                 raw = raw,
                 filePath = diff?.str("path"),
             )
         }
     }
 
-    /** A permission request: the tool call it's about, and the options to choose from. */
-    fun permission(requestId: String, params: JsonObject): AgentEvent.PermissionRequested {
+    /**
+     * The review baseline for [path] from Codex's snippets: a new file, or the file as it was, found by putting each
+     * snippet's `oldText` back in place of its `newText` in the file as it is now. Null when that doesn't match.
+     */
+    private fun before(path: String, hunks: List<JsonObject>): JsonObject? {
+        val kinds = hunks.map { it.obj("_meta")?.str("kind") }
+        if (kinds.all { it == "add" }) return JsonObject().apply { addProperty("type", "create") }
+        if (kinds.any { it == "delete" }) return null
+        var text = readFile(path) ?: return null
+        for (hunk in hunks.asReversed()) {
+            val old = hunk.str("oldText") ?: return null
+            val new = hunk.str("newText") ?: return null
+            val at = text.indexOf(new).takeIf { it >= 0 } ?: return null
+            text = text.replaceRange(at, at + new.length, old)
+        }
+        return JsonObject().apply { addProperty("originalFile", text) }
+    }
+
+    /**
+     * A permission request: the tool call it's about, and the options to choose from. A request to leave plan mode
+     * with a plan (Codex: `kind: switch_mode`, `rawInput.plan`, "Implement this plan?") is a plan for the chat's card.
+     */
+    fun permission(requestId: String, params: JsonObject): AgentEvent {
         val call = params.obj("toolCall") ?: JsonObject()
+        val plan = call.obj("rawInput")?.str("plan")
+        if (call.str("kind") == "switch_mode" && plan != null) {
+            return AgentEvent.PlanProposed(requestId, plan, null, JsonObject().apply { addProperty("plan", plan) })
+        }
         val tool = call.str("toolCallId")?.let(tools::get) ?: Tool(null, null, null, null)
         call.str("kind")?.let { tool.kind = it }
         call.str("title")?.let { tool.title = it }
@@ -254,8 +305,9 @@ class AcpTranslator {
         private fun name(tool: Tool) = name(tool.kind, tool.rawInput?.str("_toolName") ?: tool.title)
 
         /** The first `diff` content of a tool call. */
-        private fun diff(call: JsonObject): JsonObject? =
-            call.arr("content").orEmpty().firstOrNull { it.str("type") == "diff" }
+        private fun diff(call: JsonObject): JsonObject? = diffs(call).firstOrNull()
+
+        private fun diffs(call: JsonObject): List<JsonObject> = call.arr("content").orEmpty().filter { it.str("type") == "diff" }
 
         /**
          * The agent's raw input plus the fields the chat reads: `command` for commands (Antigravity calls it

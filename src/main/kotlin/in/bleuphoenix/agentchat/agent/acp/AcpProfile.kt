@@ -55,6 +55,12 @@ abstract class AcpProfile(val id: String, val displayName: String) {
     /** The mode a plan is built in. */
     abstract fun buildMode(autoAcceptEdits: Boolean): String
 
+    /** Text appended to the agent's system prompt when a session starts (`systemPrompt`, append mode), or null. */
+    open val systemPrompt: String? = null
+
+    /** `session/set_config_option` values that go with the chat's [mode] (Codex's `collaboration_mode`). */
+    open fun modeOptions(mode: PermissionMode): Map<String, String> = emptyMap()
+
     /** The `session/set_config_option` id that picks the model; null to use `session/set_model`. */
     open val modelOption: String? = null
 
@@ -241,10 +247,11 @@ object CopilotProfile : AcpProfile("copilot", "GitHub Copilot") {
 }
 
 /**
- * OpenAI Codex through the `codex-acp` adapter (agentclientprotocol/codex-acp), which runs `codex app-server`. Prepared
- * from the adapter's start-up handshake and the codex CLI's help (docs/PROTOCOL-acp.md), not yet from a signed-in
- * session: its modes and plan flow are guesses, so it isn't offered in the agent picker yet
- * (`./gradlew runIde -Pagent=codex` tries it). The adapter also offers forking and titling sessions, not used yet.
+ * OpenAI Codex through the `codex-acp` adapter (agentclientprotocol/codex-acp), which runs `codex app-server`
+ * (docs/PROTOCOL-acp.md). Its modes are sandboxes: `read-only` refuses edits (the chat's Ask), `workspace-write`
+ * edits freely, `agent` ("Auto review", its default) asks only for what it judges unsafe; never `agent-full-access`.
+ * Plans come through the `collaboration_mode` option and end in an "Implement this plan?" permission request. The
+ * adapter also offers forking and titling sessions, not used yet.
  */
 object CodexProfile : AcpProfile("codex", "OpenAI Codex") {
     override fun executable() =
@@ -274,12 +281,24 @@ object CodexProfile : AcpProfile("codex", "OpenAI Codex") {
     override val ruleLayout = RuleLayout.CODEX
     override val oneShot = CodexOneShot(::codex)
 
-    /** Guessed until a session's modes are recorded; a wrong id only fails to switch (logged). */
     override fun modeFor(mode: PermissionMode) = when (mode.id) {
         "ask" -> "read-only"
-        "auto" -> "full-access"
-        else -> "auto"
+        "acceptEdits" -> "workspace-write"
+        // Codex has no mode that asks before every edit; Auto review asks for what it judges unsafe.
+        else -> "agent"
     }
 
-    override fun buildMode(autoAcceptEdits: Boolean) = "auto"
+    override fun modeOptions(mode: PermissionMode) = mapOf("collaboration_mode" to if (mode.id == "plan") "plan" else "default")
+
+    /** Codex often edits with sed or python; only its apply_patch edits say what changed, for the IDE's review. */
+    override val systemPrompt =
+        "You are running inside an IDE that reviews each file change you make. Make every file edit with apply_patch, " +
+            "never with shell commands (sed, perl, python, echo or cat redirection), so the user can review it."
+
+    override fun buildMode(autoAcceptEdits: Boolean) = if (autoAcceptEdits) "workspace-write" else "agent"
+
+    override val modelOption = "model"
+
+    /** The chat's effort levels are Codex's own (low … max). */
+    override val effortOption = "reasoning_effort"
 }
