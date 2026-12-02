@@ -233,11 +233,11 @@ fun EffortSelector(models: List<ModelOption>, model: String?, selected: String?,
 }
 
 /**
- * The chat's agent, as a quiet chip; until the chat starts ([canSwitch]) clicking it lists the agents to switch to.
- * Hidden when there's only one agent.
+ * The chat's agent, as a quiet chip; until the chat starts ([canSwitch]) clicking it lists the agents to switch to,
+ * marking those [notInstalled]. Hidden when there's only one agent.
  */
 @Composable
-fun AgentSelector(agents: List<Pair<String, String>>, selected: String, canSwitch: Boolean, actions: ChatActions) {
+fun AgentSelector(agents: List<Pair<String, String>>, selected: String, notInstalled: Set<String>, canSwitch: Boolean, actions: ChatActions) {
     if (agents.size < 2) return
     val colors = chatColors()
     var open by remember { mutableStateOf(false) }
@@ -270,7 +270,12 @@ fun AgentSelector(agents: List<Pair<String, String>>, selected: String, canSwitc
                             open = false
                             actions.selectAgent(id)
                         },
-                    ) { Text(label) }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(label)
+                            if (id in notInstalled) Text("not installed", style = smallStyle(), color = colors.muted)
+                        }
+                    }
                 }
             }
         }

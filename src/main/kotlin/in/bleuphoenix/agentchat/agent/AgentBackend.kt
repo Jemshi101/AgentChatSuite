@@ -23,6 +23,12 @@ interface AgentBackend {
 
     val displayName: String
 
+    /** Whether its CLI is found. Looks at the disk: call off the EDT. */
+    fun isInstalled(): Boolean
+
+    /** How to install its CLI, for when it isn't. */
+    val installHint: String
+
     /** A new chat in [workDir]. The agent's process starts with the first message. */
     fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession
 
@@ -47,6 +53,9 @@ interface AgentBackend {
 object ClaudeBackend : AgentBackend {
     override val id = "claude"
     override val displayName = "Claude Code"
+
+    override fun isInstalled() = ClaudeCli.findExecutable() != null
+    override val installHint = "Install Claude Code (claude.com/claude-code), or set its path in Settings → Tools → Agent Chat Suite."
 
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = ClaudeSession(workDir, listener)
 
@@ -73,6 +82,9 @@ object ClaudeBackend : AgentBackend {
 class AcpBackend(val profile: AcpProfile) : AgentBackend {
     override val id get() = profile.id
     override val displayName get() = profile.displayName
+
+    override fun isInstalled() = profile.executable() != null
+    override val installHint get() = profile.installHint
 
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = AcpSession(profile, workDir, listener)
 

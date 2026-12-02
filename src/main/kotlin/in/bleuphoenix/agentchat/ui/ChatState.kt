@@ -39,6 +39,10 @@ class ChatState {
     var agent by mutableStateOf("claude")
     var agents by mutableStateOf<List<Pair<String, String>>>(emptyList())
 
+    /** Agents whose CLI isn't found (ids), and how to install the chat's own when it's one of them. */
+    var notInstalled by mutableStateOf<Set<String>>(emptySet())
+    var installHint by mutableStateOf<String?>(null)
+
     /** Files or an image are being dragged over the chat; it shows where to drop them. */
     var dropping by mutableStateOf(false)
 

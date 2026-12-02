@@ -83,6 +83,15 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
         assertTrue(panel.state.items.filterIsInstance<NoticeItem>().any { it.text.contains("keeps its agent") })
     }
 
+    fun `test an agent that isn't installed can't be picked, and says how to install it`() {
+        dispatchFor(500) // the installed check runs once when the chat opens
+        panel.state.notInstalled = setOf("antigravity")
+        panel.selectAgent("antigravity")
+        assertEquals("claude", panel.state.agent)
+        val notice = panel.state.items.filterIsInstance<NoticeItem>().single().text
+        assertTrue(notice, notice.startsWith("Antigravity isn't installed. Install the Antigravity CLI"))
+    }
+
     fun `test Send now reaches Claude within the running task`() {
         type("WAIT first")
         waitFor { panel.state.busy && sentTexts().contains("WAIT first") }

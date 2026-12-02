@@ -204,6 +204,13 @@ class ChatPanel(
         KeymapBridge.install(component, this)
         state.review = reviews.state
         state.agents = AgentBackends.ALL.map { it.id to it.displayName }
+        background {
+            val missing = AgentBackends.ALL.filterNot { it.isInstalled() }.map { it.id }.toSet()
+            onEdt {
+                state.notInstalled = missing
+                state.installHint = backend.installHint.takeIf { backend.id in missing }
+            }
+        }
 
         // Start in the configured mode; the session isn't running yet, so this only sets its launch flag.
         val defaultMode = PermissionMode.fromCli(
@@ -577,6 +584,7 @@ class ChatPanel(
     /** The chat's agent in the UI: its name, sign-in card and models (Claude's catalog, or the agent's own). */
     private fun showAgent() {
         state.agent = backend.id
+        state.installHint = backend.installHint.takeIf { backend.id in state.notInstalled }
         state.signIn = backend.signIn.text
         state.models = emptyList()
         state.commands = emptyList()
@@ -589,6 +597,10 @@ class ChatPanel(
     override fun selectAgent(id: String) {
         val next = AgentBackends.byId(id)
         if (next === backend) return
+        if (next.id in state.notInstalled) {
+            reducer.addNotice("${next.displayName} isn't installed. ${next.installHint}", isError = false)
+            return
+        }
         if (state.items.isNotEmpty() || state.busy || session.sessionId != null) {
             reducer.addNotice("A chat keeps its agent once it has started. Open a new chat to use ${next.displayName}.", isError = false)
             return
