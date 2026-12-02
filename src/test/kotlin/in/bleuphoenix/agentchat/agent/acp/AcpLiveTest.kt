@@ -139,6 +139,10 @@ class AcpLiveTest : BasePlatformTestCase() {
             assertNotNull("an edit with the file before it", edit)
             assertTrue(edit!!.raw!!.get("originalFile").asString.contains("Helo,"))
             assertTrue(file.readText().contains("Hello,"))
+            // An agent that asks before editing shows the change on the card.
+            snapshot().filterIsInstance<AgentEvent.PermissionRequested>().filter { it.toolName == "Edit" }.forEach {
+                assertTrue("the edit's permission can be reviewed: ${it.input}", it.reviewable)
+            }
 
             // The chat is in the agent's history for this folder, and reopens with its messages.
             val id = session.sessionId!!

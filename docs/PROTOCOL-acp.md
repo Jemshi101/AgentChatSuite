@@ -262,7 +262,8 @@ With CLI access (recorded 2026-12-02 with `tools/acp_record.py`):
 - **Modes**: `CopilotProfile` uses `#agent` and `#plan`, never `#autopilot`, which runs everything without asking; the
   plugin answers for its own auto modes.
 - **Edits**: Copilot edits with `apply_patch` and asks first: `session/request_permission` "Update file", options
-  `allow_once`, `allow_always`, `reject_once`, `rawInput: {fileName, diff}` (a git unified diff). The completed call's
+  `allow_once`, `allow_always`, `reject_once`, `rawInput: {fileName, diff}` (a git unified diff, with no `diff`
+  content; the translator puts its hunks into the file so the card's **Review changes** shows it). The completed call's
   `diff` content holds only the lines around the change, not the whole file, so the translator puts `newText` back to
   `oldText` in the file as it is now to get the review baseline (a `diff` whose `newText` is the whole file, as
   Cursor's and Antigravity's, is taken as it is).

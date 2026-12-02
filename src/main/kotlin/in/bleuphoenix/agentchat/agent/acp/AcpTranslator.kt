@@ -208,6 +208,22 @@ class AcpTranslator(
     }
 
     /**
+     * Copilot asks before an edit with `rawInput: {fileName, diff}`, a git unified diff, rather than `diff` content:
+     * the file now and the file with each hunk put in, as a `diff` for the card's review. Null when it doesn't apply.
+     */
+    private fun patchDiff(rawInput: JsonObject?): JsonObject? {
+        val patch = rawInput?.str("diff") ?: return null
+        val path = rawInput.str("fileName") ?: return null
+        val now = readFile(path) ?: return null
+        val after = applyPatch(now, patch) ?: return null
+        return JsonObject().apply {
+            addProperty("path", path)
+            addProperty("oldText", now)
+            addProperty("newText", after)
+        }
+    }
+
+    /**
      * A permission request: the tool call it's about, and the options to choose from. A request to leave plan mode
      * with a plan (Codex: `kind: switch_mode`, `rawInput.plan`, "Implement this plan?") is a plan for the chat's card.
      */
@@ -222,7 +238,7 @@ class AcpTranslator(
         call.str("title")?.let { tool.title = it }
         call.obj("rawInput")?.let { tool.rawInput = it }
         call.arr("locations")?.let { tool.locations = it }
-        val diff = diff(call)
+        val diff = diff(call) ?: patchDiff(tool.rawInput)
         val input = input(tool, diff)
         val options = params.arr("options").orEmpty()
         val name = name(tool)
@@ -376,6 +392,39 @@ class AcpTranslator(
         /** [key]'s array; null when it's missing or not an array (`content` is an object in message chunks). */
         internal fun JsonObject.arr(key: String): JsonArray? = get(key)?.takeIf { it.isJsonArray }?.asJsonArray
         private fun JsonObject.long(key: String): Long? = get(key)?.takeIf { it.isJsonPrimitive }?.asLong
+
+        /**
+         * [text] with a unified diff's hunks put in, each found by its context and removed lines; null when one isn't
+         * there, or the diff has no hunks.
+         */
+        internal fun applyPatch(text: String, patch: String): String? {
+            val hunks = mutableListOf<Pair<MutableList<String>, MutableList<String>>>()
+            val lines = patch.trimEnd('\n').lines()
+            for (line in lines) {
+                when {
+                    line.startsWith("@@") -> hunks += mutableListOf<String>() to mutableListOf()
+                    // One file's diff: a second file's header ends it.
+                    line.startsWith("diff --git") && hunks.isNotEmpty() -> break
+                    hunks.isEmpty() || line.startsWith("\\") -> Unit
+                    // An empty context line, when the diff dropped its leading space.
+                    line.isEmpty() -> { hunks.last().first += ""; hunks.last().second += "" }
+                    line.startsWith("-") -> hunks.last().first += line.substring(1)
+                    line.startsWith("+") -> hunks.last().second += line.substring(1)
+                    line.startsWith(" ") -> line.substring(1).let { hunks.last().first += it; hunks.last().second += it }
+                }
+            }
+            if (hunks.isEmpty()) return null
+            var result = text
+            var from = 0
+            for ((old, new) in hunks) {
+                val before = old.joinToString("\n")
+                val after = new.joinToString("\n")
+                val at = if (before.isEmpty()) from else result.indexOf(before, from).takeIf { it >= 0 } ?: return null
+                result = result.replaceRange(at, at + before.length, after)
+                from = at + after.length
+            }
+            return result
+        }
 
         private val SHELL_EXIT = Regex("""\s*<shellId: \S+ completed with exit code (-?\d+)>\s*$""")
     }

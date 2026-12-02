@@ -1,5 +1,6 @@
 package `in`.bleuphoenix.agentchat.agent.acp
 
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import org.junit.Assert.assertEquals
@@ -77,6 +78,59 @@ class AcpTranslatorTest {
                  {"type": "diff", "path": "/p/A.kt", "oldText": "old\n", "newText": "new\n"}]}""",
         )
         assertEquals("old\n", done.raw!!.get("originalFile").asString)
+    }
+
+    private val greeting = "package sample\n\nfun a() = 1\n\nfun greeting() = \"Helo\"\n\nfun b() = 2\n"
+
+    private val greetingPatch = """
+        |
+        |diff --git a/p/Greeting.kt b/p/Greeting.kt
+        |index 0000000..0000000 100644
+        |--- a/p/Greeting.kt
+        |+++ b/p/Greeting.kt
+        |@@ -1,3 +1,3 @@
+        |-package sample
+        |+package demo
+        |
+        |@@ -4,4 +4,4 @@
+        |
+        |-fun greeting() = "Helo"
+        |+fun greeting() = "Hello"
+        |
+        |
+    """.trimMargin()
+
+    @Test
+    fun `a unified diff's hunks go into the file, found by their lines`() {
+        assertEquals(
+            "package demo\n\nfun a() = 1\n\nfun greeting() = \"Hello\"\n\nfun b() = 2\n",
+            AcpTranslator.applyPatch(greeting, greetingPatch),
+        )
+        assertNull("a hunk that isn't in the file", AcpTranslator.applyPatch("other\n", greetingPatch))
+        assertNull("no hunks", AcpTranslator.applyPatch(greeting, "diff --git a/x b/x\n"))
+    }
+
+    @Test
+    fun `Copilot's edit permission can be reviewed from its unified diff`() {
+        val translator = AcpTranslator(readFile = { greeting })
+        val params = JsonObject().apply {
+            add("toolCall", JsonObject().apply {
+                addProperty("toolCallId", "e")
+                addProperty("title", "Update file")
+                addProperty("kind", "edit")
+                add("rawInput", JsonObject().apply {
+                    addProperty("fileName", "/p/Greeting.kt")
+                    addProperty("diff", greetingPatch)
+                })
+            })
+            add("options", json("""{"o": [{"optionId": "allow_once", "kind": "allow_once"}]}""").getAsJsonArray("o"))
+        }
+        val asked = translator.permission("r", params) as AgentEvent.PermissionRequested
+
+        assertTrue(asked.reviewable)
+        assertEquals("/p/Greeting.kt", asked.detail)
+        assertEquals(greeting, asked.input!!.get("old_string").asString)
+        assertTrue(asked.input!!.get("new_string").asString.contains("\"Hello\""))
     }
 
     @Test
