@@ -64,15 +64,16 @@ calls, and open editors are refreshed from disk when an edit completes.
 |---|---|---|
 | Chat, streaming, tool cards, stop | native | `session/update`, `session/cancel` |
 | Permission prompts | `can_use_tool` control request | `session/request_permission` |
-| Change review, checkpoints | CLI's original file in the tool result | `diff` tool content (Cursor), or intercepted `fs/write_text_file` |
-| Plan / Ask / Debug / Auto modes | as today | ACP session modes where offered (Cursor: `agent`, `plan`, `ask`, plans arrive as `cursor/create_plan`; Antigravity: `default`, `accept-edits`, `auto`, `plan`, the plan is its `implementation_plan.md` edit and approval is a chat reply), else plugin-side gate plus prompt |
-| Effort | as today | Antigravity's `thought_level` config option; Cursor's model ids |
-| Context ring | as today | `usage_update` (Antigravity) |
+| Change review, checkpoints | CLI's original file in the tool result | `diff` tool content: whole-file (Cursor, Antigravity), snippets when the edit starts (Codex), or lines around the change put back into the file (Copilot); else intercepted `fs/write_text_file` |
+| Plan / Ask / Debug / Auto modes | as today | ACP session modes where offered (Cursor: `agent`, `plan`, `ask`, plans arrive as `cursor/create_plan`; Antigravity: `default`, `accept-edits`, `auto`, `plan`, the plan is its `implementation_plan.md` edit and approval is a chat reply; Codex: sandbox modes plus `collaboration_mode`, plans as an "Implement this plan?" permission; Copilot: `#agent`, `#plan`, the plan is its session's `plan.md`), else plugin-side gate plus prompt |
+| Effort | as today | Antigravity's `thought_level` and Codex's `reasoning_effort` config options; Cursor's model ids; none for Copilot |
+| Edit an earlier message | `--resume-session-at … --fork-session` | Codex's `session/fork` at the message cursor; hidden for the others |
+| Context ring | as today | `usage_update` (Antigravity, Codex, Copilot) |
 | History | `~/.claude/projects` transcripts | `session/list` (filtered by `cwd` in the plugin) / `session/load` / `session/resume` where offered, else the plugin's own store |
 | Rules and memory | `CLAUDE.md`, memory | `AGENTS.md` (also Codex's), `.cursor/rules`, `.github/copilot-instructions.md`, Antigravity rules |
 | Commands | `.claude/commands` | `.cursor/commands`; Copilot's, Antigravity's and Codex's are skills, not listed |
 | MCP servers page | `claude mcp` | each agent's MCP config file; Codex's through `codex mcp` (`~/.codex/config.toml`) |
-| Sign-in | `claude auth login` | `agent login`, Copilot `/login`, `agy acp --login`, `codex login` |
+| Sign-in | `claude auth login` | `agent login`, `copilot login`, `agy acp --login`, `codex login` |
 | Edit with…, Apply, commit message, Fix | `claude -p` | each CLI's print mode (Codex: `codex exec`), or a tool-less ACP session |
 
 Agent-independent, stays in `core`: Mermaid, voice, notifications, Logcat/console actions, paste chips, context
