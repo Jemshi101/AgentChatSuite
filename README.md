@@ -11,17 +11,19 @@ Not made by or affiliated with Anthropic, Cursor, GitHub, Google or OpenAI.
 
 | Agent | How the plugin talks to it | Status |
 |---|---|---|
-| Claude Code | `claude` stream-json (see `docs/PROTOCOL.md`) | Works (inherited from Claude Chat Suite) |
-| Cursor | `agent acp` (Agent Client Protocol) | Planned |
+| Claude Code | `claude` stream-json (see `docs/PROTOCOL.md`) | Works |
+| Cursor | `agent acp` (Agent Client Protocol, see `docs/PROTOCOL-acp.md`) | Preview |
+| Antigravity | `agy acp` (ACP, Antigravity CLI 1.5.0+) | Preview |
 | GitHub Copilot | `copilot --acp --stdio` (ACP, public preview) | Planned |
-| Antigravity | `agy acp` (ACP, Antigravity CLI 1.5.0+) | Planned |
 | OpenAI Codex | `codex-acp` adapter over `codex app-server` (ACP) | Planned |
 
-The plan is in [`docs/PLAN.md`](docs/PLAN.md).
+Pick the agent for each new chat in its message box, or the default in **Settings → Tools → Agent Chat Suite → New
+Chats → Agent**. The plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Features
 
-Inherited from Claude Chat Suite, to be made available for every agent where the agent allows it:
+For every agent, where the agent allows it (Claude Code has all of them; effort, compaction, editing an earlier
+message and background tasks are Claude's):
 
 - Chats in tabs, with history, slash commands, `@` file context, screenshots, model and effort pickers and queued
   messages.
@@ -49,6 +51,8 @@ and a Java to start Gradle. The code compiles with JDK 21.
 ```bash
 ./gradlew buildPlugin        # → build/distributions/AgentChat-<version>.zip
 ./gradlew test               # unit and headless platform tests (macOS: they use /bin/sh and /usr/bin/python3)
+./gradlew test --tests '*AcpLiveTest*' -Pagentchat.liveAcp=cursor,antigravity   # against the real, signed-in agents
+./gradlew runIde -Pagent=cursor                                                   # new chats with Cursor (or antigravity)
 ./gradlew runIde             # sandboxed Android Studio with the plugin
 ./gradlew verifyPlugin       # Plugin Verifier against the local IDE
 ```

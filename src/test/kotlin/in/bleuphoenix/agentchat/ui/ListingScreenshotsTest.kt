@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.google.gson.JsonParser
+import `in`.bleuphoenix.agentchat.agent.AgentEvent
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.Effort
 import `in`.bleuphoenix.agentchat.ide.CodeProblem
@@ -38,13 +39,14 @@ import java.lang.reflect.Proxy
 
 /**
  * The screenshots for the README and the JetBrains Marketplace listing, drawn offscreen with neutral sample content
- * (a made-up weather app). Written to docs/screenshots only when asked, so ordinary test runs leave them alone:
+ * (a made-up weather app), spread across the agents. Written to docs/screenshots only when asked, so ordinary test
+ * runs leave them alone:
  *
- *     CLAUDECHAT_SCREENSHOTS=1 ./gradlew test --tests '*ListingScreenshotsTest*'
+ *     AGENTCHAT_SCREENSHOTS=1 ./gradlew test --tests '*ListingScreenshotsTest*'
  */
 class ListingScreenshotsTest {
 
-    private val enabled = System.getenv("CLAUDECHAT_SCREENSHOTS") == "1"
+    private val enabled = System.getenv("AGENTCHAT_SCREENSHOTS") == "1"
     private val outDir = File("docs/screenshots")
 
     @Test
@@ -72,7 +74,7 @@ class ListingScreenshotsTest {
     }
 
     @Test
-    fun `debug mode and fix with claude`() = shoot("5-debug-and-fix", dark = true) {
+    fun `debug mode and fix with the agent`() = shoot("5-debug-and-fix", dark = true) {
         Panels(chat = { ChatScreen(debugChat(), NoActions) }) { ChatScreen(fixChat(), NoActions) }
     }
 
@@ -84,12 +86,36 @@ class ListingScreenshotsTest {
         ModelOption("sonnet", "Sonnet", "Most efficient for simpler tasks", "claude-sonnet-5-5", Effort.LEVELS),
     )
 
+    /** Cursor's models, as its ACP session lists them; effort is part of the model, so there's no effort picker. */
+    private val cursorModels = listOf(ModelOption("default[]", "Auto", "", null))
+
+    /** Antigravity's models, with its thinking levels as effort. */
+    private val antigravityModels = listOf(
+        ModelOption("gemini-4-neon", "Gemini 4 Neon", "", null, listOf("low", "medium", "high", "xhigh")),
+    )
+
+    /** The agent picker under the message box, showing [id]. */
+    private fun ChatState.withAgent(id: String): ChatState = apply {
+        agents = listOf("claude" to "Claude Code", "cursor" to "Cursor", "antigravity" to "Antigravity")
+        agent = id
+        if (id == "cursor") {
+            models = cursorModels
+            model = "default[]"
+            effort = null
+        }
+        if (id == "antigravity") {
+            models = antigravityModels
+            model = "gemini-4-neon"
+            effort = "high"
+        }
+    }
+
     private fun debugChat(): ChatState {
         val state = ChatState()
         val reducer = ChatEventReducer(state)
         state.mode = PermissionMode.CHOICES.first { it.id == DebugMode.ID }
         reducer.addUserMessage("After midnight the forecast still shows yesterday's date until I restart the app")
-        repeat(3) { failedTool(reducer, "d$it", "Bash", """{"command":"adb logcat -d -s ClaudeDebug"}""", "adb: no devices/emulators found") }
+        repeat(3) { failedTool(reducer, "d$it", "Bash", """{"command":"adb logcat -d -s ${DebugMode.TAG}"}""", "adb: no devices/emulators found") }
         state.items += AssistantTextItem(
             state.newKey(),
             """
@@ -99,7 +125,7 @@ class ListingScreenshotsTest {
             2. `ForecastScreen` formats "today" once, when the screen is created
             3. The device's time zone changed while the app was running
 
-            I added `ClaudeDebug` logging to `ForecastCache.get` and `ForecastScreen` to tell them apart.
+            I added `${DebugMode.TAG}` logging to `ForecastCache.get` and `ForecastScreen` to tell them apart.
 
             <reproduction_steps>
             1. Connect a device and open the forecast screen at 23:55
@@ -112,7 +138,7 @@ class ListingScreenshotsTest {
         state.models = sampleModels
         state.effort = "high"
         state.context = ContextUsage(used = 64_000, window = 1_000_000)
-        return state
+        return state.withAgent("claude")
     }
 
     private fun fixChat(): ChatState {
@@ -138,10 +164,9 @@ class ListingScreenshotsTest {
             This also fills the cache after each fetch, which the caching plan needed anyway.
             """.trimIndent(),
         )
-        reducer.handle(json("""{"type":"result","subtype":"success","duration_ms":12000,"total_cost_usd":0.05}"""))
-        state.models = sampleModels
-        state.context = ContextUsage(used = 31_000, window = 1_000_000)
-        return state
+        // Cursor reports no cost or context use.
+        reducer.apply(AgentEvent.TurnEnded(failed = false, durationMs = 12_000))
+        return state.withAgent("cursor")
     }
 
     private fun reviewedChat(): ChatState {
@@ -166,15 +191,12 @@ class ListingScreenshotsTest {
         )
         tool(reducer, "t3", "Edit", """{"file_path":"src/main/kotlin/weather/Main.kt","old_string":"a","new_string":"b"}""")
         tool(reducer, "t4", "Bash", """{"command":"./gradlew test"}""")
-        reducer.handle(json("""{"type":"result","subtype":"success","duration_ms":41000,"total_cost_usd":0.21}"""))
+        reducer.apply(AgentEvent.TurnEnded(failed = false, durationMs = 41_000))
         val review = sampleReview()
         reducer.addChanges(review.files.map { it.path }, review)
         state.review = review
         state.editedFiles += review.files.map { it.path }
-        state.context = ContextUsage(used = 86_000, window = 1_000_000)
-        state.models = sampleModels
-        state.effort = "high"
-        return state
+        return state.withAgent("cursor")
     }
 
     private fun planChat(): ChatState {
@@ -189,7 +211,8 @@ class ListingScreenshotsTest {
         )
         reducer.handle(json("""{"type":"result","subtype":"success","duration_ms":64000,"total_cost_usd":0.34}"""))
         state.mode = PermissionMode.CHOICES.first { it.id == "plan" }
-        return state
+        state.models = sampleModels
+        return state.withAgent("claude")
     }
 
     private fun workingChat(): ChatState {
@@ -221,7 +244,8 @@ class ListingScreenshotsTest {
         state.busy = true
         state.status = "Waiting for permission…"
         state.context = ContextUsage(used = 142_000, window = 1_000_000)
-        return state
+        state.models = sampleModels
+        return state.withAgent("claude")
     }
 
     private fun commandsChat(): ChatState {
@@ -239,10 +263,8 @@ class ListingScreenshotsTest {
             SlashCommand("code-review", "Review the current diff for correctness bugs", "[level]"),
         )
         state.commands = commands
-        state.models = listOf(
-            ModelOption(CliCatalog.DEFAULT, "Default (recommended)", "Best for everyday, complex tasks", null),
-            ModelOption("sonnet", "Sonnet", "Most efficient for simpler tasks", null),
-        )
+        state.withAgent("antigravity")
+        state.context = ContextUsage(used = 24_000, window = 1_048_576)
         state.activeFile = ActiveFile("src/main/kotlin/weather/ForecastScreen.kt", null)
         state.attachments += FileAttachment("a2", "src/main/kotlin/weather/ForecastViewModel.kt")
         state.input.edit { append("Also check @Fore") }

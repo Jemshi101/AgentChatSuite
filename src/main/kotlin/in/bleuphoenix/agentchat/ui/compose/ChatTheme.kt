@@ -31,14 +31,17 @@ class ChatColors(
     val error: Color,
     /** Reading text in replies and plans: a shade softer than [text], so bold and headings stand out. */
     val prose: Color,
-    /** Section headings: Claude's orange, tuned to read well on the background. */
+    /** Section headings, bullets and numbers: the brand violet, tuned to read well on the background. */
     val heading: Color,
-    /** Inline `code`: a calm sage green, apart from blue links and orange headings. */
+    /** Inline `code`: a calm sage green, apart from blue links and violet headings. */
     val code: Color,
 )
 
-/** Claude's brand orange, used sparingly: send button, logo, pending approvals. */
-private val Brand = Color(0xFFD97757)
+/**
+ * Agent Chat Suite's violet, used sparingly: send button, logo, pending approvals. None of the agents' own colors,
+ * since the chat runs several of them.
+ */
+private val Brand = Color(0xFF6E56CF)
 
 @Composable
 fun chatColors(): ChatColors {
@@ -60,7 +63,7 @@ fun chatColors(): ChatColors {
         success = if (dark) Color(0xFF5FB865) else Color(0xFF208A3C),
         error = if (dark) Color(0xFFF75464) else Color(0xFFDB3B4B),
         prose = lerp(text, background, if (dark) 0.12f else 0.1f),
-        heading = if (dark) Color(0xFFE8956F) else Color(0xFFB4532A),
+        heading = if (dark) Color(0xFFB3A4F2) else Color(0xFF5B45B8),
         code = if (dark) Color(0xFF9DBFA6) else Color(0xFF3D6B4C),
     )
 }
