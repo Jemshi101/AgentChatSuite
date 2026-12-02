@@ -59,34 +59,40 @@ and a Java to start Gradle. The code compiles with JDK 21.
 
 ## Publishing
 
-Signing and the Marketplace token come from the environment, never from the repository:
+### Making a release
 
-| Variable | What |
-|---|---|
-| `CERTIFICATE_CHAIN_FILE` | Path to the certificate chain (`chain.crt`) |
-| `PRIVATE_KEY_FILE` | Path to the private key (`private.pem`) |
-| `PRIVATE_KEY_PASSWORD` | The key's password |
-| `PUBLISH_TOKEN` | A JetBrains Marketplace token (Marketplace → profile → My Tokens) |
+1. Bump `version` in `build.gradle.kts` (the IDE only updates to a higher version) and add a line to `changeNotes`.
+2. `./gradlew clean test buildPlugin verifyPlugin`: all tests pass and the verifier reports **Compatible**.
+3. Commit as `<version>: <what changed>` and push.
+4. Tag it `v<version>` and attach `build/distributions/AgentChat-<version>.zip` to a GitHub release.
+5. Publish to JetBrains Marketplace (below).
 
-A signing key and certificate can be made once, as in JetBrains'
-[Plugin Signing](https://plugins.jetbrains.com/docs/intellij/plugin-signing.html) guide:
+### JetBrains Marketplace
 
-```bash
-openssl genpkey -aes-256-cbc -algorithm RSA -out private_encrypted.pem -pkeyopt rsa_keygen_bits:4096
-openssl rsa -in private_encrypted.pem -out private.pem
-openssl req -key private.pem -new -x509 -days 3650 -out chain.crt
-```
+The listing shows the latest 8 entries of `changeNotes`, with a link to GitHub Releases for the rest.
 
-Then:
+**First version:** JetBrains requires the first upload to be made by hand: at
+[plugins.jetbrains.com](https://plugins.jetbrains.com) → your profile → **Upload plugin**, pick the zip, license
+**GPL-3.0**, source code `https://github.com/Jemshi101/AgentChatSuite`. JetBrains reviews it before it's listed.
+
+**Later versions** publish from Gradle. The secrets come from environment variables, never the repo:
 
 ```bash
-./gradlew clean test buildPlugin verifyPlugin   # everything green, verifier says Compatible
-./gradlew signPlugin                            # → build/distributions/AgentChat-<version>-signed.zip
-./gradlew publishPlugin                         # later versions; the first is uploaded by hand
+export PUBLISH_TOKEN=…                        # plugins.jetbrains.com → profile → My Tokens
+# Optional, signs the plugin (Marketplace also signs it):
+export CERTIFICATE_CHAIN_FILE=~/.bleuphoenix-signing/chain.crt
+export PRIVATE_KEY_FILE=~/.bleuphoenix-signing/private.pem
+export PRIVATE_KEY_PASSWORD=…
+./gradlew publishPlugin
 ```
 
-The Marketplace takes a new plugin's first version only through its website (**Upload plugin**, with the signed zip),
-and reviews it before it's listed. Later versions go up with `publishPlugin`.
+To make a signing certificate once, outside the repo (the same one Claude Chat Suite uses, if it's already there):
+
+```bash
+mkdir -p ~/.bleuphoenix-signing && cd ~/.bleuphoenix-signing
+openssl genpkey -aes-256-cbc -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:4096
+openssl req -key private.pem -new -x509 -days 3650 -out chain.crt -subj "/CN=BleuPhoenix"
+```
 
 ## License
 
