@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.3"
+version = "0.1.4"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,10 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.4: Chats are named after what they're about, not their first message: the agent's own name for
+                  the chat, or for Claude Code and GitHub Copilot a short name asked of the agent after its first reply.
+                  The name shows in the history too, and a name you give wins. Turn it off in Settings: Name chats after
+                  what they're about.</li>
               <li>0.1.3: A clearer description of what the plugin does for each agent, and how to get started with
                   each one.</li>
               <li>0.1.2: Rename chats with every agent. Cursor, Antigravity, Codex and Copilot chats keep their new name
