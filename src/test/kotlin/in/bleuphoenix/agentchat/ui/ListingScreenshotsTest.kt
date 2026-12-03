@@ -11,8 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.AlwaysAllowOption
 import `in`.bleuphoenix.agentchat.agent.ModelOption
 import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import `in`.bleuphoenix.agentchat.agent.SlashCommand
@@ -51,33 +53,33 @@ class ListingScreenshotsTest {
     private val enabled = System.getenv("AGENTCHAT_SCREENSHOTS") == "1"
     private val outDir = File("docs/screenshots")
 
-    @Test
-    fun `chat and the review tab`() = shoot("1-chat-and-review", dark = true) {
-        Panels(chat = { ChatScreen(reviewedChat(), NoActions) }) { ReviewDocumentView(sampleReview(), NoReviewActions) }
-    }
+    // One screenshot per agent, each showing what that agent does in the chat.
 
     @Test
-    fun `chat and a plan with its diagram`() = shoot("2-plan", dark = true) {
+    fun `Claude Code - a plan with its diagram`() = shoot("1-claude-code-plan", dark = true) {
         Panels(chat = { ChatScreen(planChat(), NoActions) }) {
             PlanDocumentView(PLAN, PlanService.PendingPlan(build = {}, revise = {}), onUrlClick = {})
         }
     }
 
     @Test
-    fun `tasks, changes and a permission prompt`() = shoot("3-tasks-and-permission", dark = true) {
-        Panels(chat = { ChatScreen(workingChat(), NoActions) }) { ChatScreen(commandsChat(), NoActions) }
+    fun `Cursor - context and the review tab, in the light theme`() = shoot("2-cursor-light", dark = false) {
+        Panels(chat = { ChatScreen(commandsChat(), NoActions) }) { ReviewDocumentView(sampleReview(), NoReviewActions) }
     }
 
     @Test
-    fun `light theme`() = shoot("4-light", dark = false) {
-        Panels(chat = { ChatScreen(reviewedChat(), NoActions) }) {
-            PlanDocumentView(PLAN, pending = null, onUrlClick = {})
-        }
-    }
-
-    @Test
-    fun `debug mode and fix with the agent`() = shoot("5-debug-and-fix", dark = true) {
+    fun `Antigravity - debug mode and fix with the agent`() = shoot("3-antigravity-debug-and-fix", dark = true) {
         Panels(chat = { ChatScreen(debugChat(), NoActions) }) { ChatScreen(fixChat(), NoActions) }
+    }
+
+    @Test
+    fun `OpenAI Codex - chat and the review tab`() = shoot("4-codex-chat-and-review", dark = true) {
+        Panels(chat = { ChatScreen(reviewedChat(), NoActions) }) { ReviewDocumentView(sampleReview(), NoReviewActions) }
+    }
+
+    @Test
+    fun `GitHub Copilot - tasks and an edit to allow`() = shoot("5-copilot-tasks-and-permission", dark = true) {
+        Panels(chat = { ChatScreen(workingChat(), NoActions) }) { ReviewDocumentView(workingReview(), NoReviewActions) }
     }
 
     // ---- Sample chats ----
@@ -96,22 +98,25 @@ class ListingScreenshotsTest {
         ModelOption("gemini-4-neon", "Gemini 4 Neon", "", null, listOf("low", "medium", "high", "xhigh")),
     )
 
-    /** The agent picker under the message box, showing [id]. */
+    /** Codex's models, as `codex-acp` lists them, with its reasoning effort. */
+    private val codexModels = listOf("gpt-6-luna" to "6 Luna", "gpt-5.6-terra" to "5.6 Terra", "gpt-5.6-luna" to "5.6 Luna")
+        .map { (id, name) -> ModelOption(id, name, "", null, listOf("low", "medium", "high", "xhigh", "max")) }
+
+    /** Copilot's model choice, as its ACP session offers it. */
+    private val copilotModels = listOf(ModelOption("auto", "Auto", "", null))
+
+    /** The agent picker under the message box, showing [id], with that agent's models. */
     private fun ChatState.withAgent(id: String): ChatState = apply {
         agents = listOf(
             "claude" to "Claude Code", "cursor" to "Cursor", "antigravity" to "Antigravity",
             "codex" to "OpenAI Codex", "copilot" to "GitHub Copilot",
         )
         agent = id
-        if (id == "cursor") {
-            models = cursorModels
-            model = "default[]"
-            effort = null
-        }
-        if (id == "antigravity") {
-            models = antigravityModels
-            model = "gemini-4-neon"
-            effort = "high"
+        when (id) {
+            "cursor" -> { models = cursorModels; model = "default[]"; effort = null }
+            "antigravity" -> { models = antigravityModels; model = "gemini-4-neon"; effort = "high" }
+            "codex" -> { models = codexModels; model = "gpt-6-luna"; effort = "medium" }
+            "copilot" -> { models = copilotModels; model = "auto"; effort = null }
         }
     }
 
@@ -139,11 +144,10 @@ class ListingScreenshotsTest {
             </reproduction_steps>
             """.trimIndent(),
         )
-        reducer.handle(json("""{"type":"result","subtype":"success","duration_ms":38000,"total_cost_usd":0.18}"""))
-        state.models = sampleModels
-        state.effort = "high"
-        state.context = ContextUsage(used = 64_000, window = 1_000_000)
-        return state.withAgent("claude")
+        // Antigravity reports context use, not cost.
+        reducer.apply(AgentEvent.TurnEnded(failed = false, durationMs = 38_000))
+        state.context = ContextUsage(used = 64_000, window = 1_048_576)
+        return state.withAgent("antigravity")
     }
 
     private fun fixChat(): ChatState {
@@ -169,9 +173,9 @@ class ListingScreenshotsTest {
             This also fills the cache after each fetch, which the caching plan needed anyway.
             """.trimIndent(),
         )
-        // Cursor reports no cost or context use.
         reducer.apply(AgentEvent.TurnEnded(failed = false, durationMs = 12_000))
-        return state.withAgent("cursor")
+        state.context = ContextUsage(used = 31_000, window = 1_048_576)
+        return state.withAgent("antigravity")
     }
 
     private fun reviewedChat(): ChatState {
@@ -201,7 +205,8 @@ class ListingScreenshotsTest {
         reducer.addChanges(review.files.map { it.path }, review)
         state.review = review
         state.editedFiles += review.files.map { it.path }
-        return state.withAgent("cursor")
+        state.context = ContextUsage(used = 48_000, window = 272_000)
+        return state.withAgent("codex")
     }
 
     private fun planChat(): ChatState {
@@ -226,31 +231,41 @@ class ListingScreenshotsTest {
         reducer.addUserMessage("Build the caching plan")
         state.items += AssistantTextItem(state.newKey(), "Starting with the cache, then the repository.")
         tool(reducer, "t1", "Write", """{"file_path":"src/main/kotlin/weather/ForecastCache.kt","content":"…"}""")
-        reducer.handle(json("""{"type":"assistant","message":{"id":"m9","content":[{"type":"tool_use","id":"t9","name":"Bash","input":{"command":"./gradlew test --tests '*ForecastCacheTest*'","description":"Run the cache tests"}}]}}"""))
-        reducer.handle(
-            json(
-                """{"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","display_name":"Bash",
-                "input":{"command":"./gradlew test --tests '*ForecastCacheTest*'","description":"Run the cache tests"},"description":"Run the cache tests",
-                "permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"./gradlew test:*"}],"behavior":"allow","destination":"localSettings"}],"tool_use_id":"t9"}}""",
+        tool(reducer, "t2", "Bash", """{"command":"./gradlew test --tests '*ForecastCacheTest*'"}""")
+        // Copilot asks before each edit, with the change to review.
+        val repository = "src/main/kotlin/weather/ForecastRepository.kt"
+        reducer.handle(json("""{"type":"assistant","message":{"id":"m9","content":[{"type":"tool_use","id":"t9","name":"Edit","input":{"file_path":"$repository"}}]}}"""))
+        reducer.apply(
+            AgentEvent.PermissionRequested(
+                requestId = "r1",
+                toolName = "Edit",
+                displayName = "Edit",
+                detail = repository,
+                reason = null,
+                input = json("""{"file_path":"$repository","old_string":"api.forecast()","new_string":"cache.get() ?: api.forecast().also(cache::put)"}"""),
+                alwaysOptions = listOf(AlwaysAllowOption("Always allow", "Remembered by the agent", JsonObject())),
+                reviewable = true,
             ),
         )
         listOf(
             Triple("Add ForecastCache with a 30-minute lifetime", null, TaskStatus.Completed),
-            Triple("Run the cache tests", "Running the cache tests", TaskStatus.InProgress),
-            Triple("Read from the cache in ForecastRepository", null, TaskStatus.Pending),
+            Triple("Run the cache tests", null, TaskStatus.Completed),
+            Triple("Read from the cache in ForecastRepository", "Reading from the cache", TaskStatus.InProgress),
             Triple("Show the cached forecast while refreshing", null, TaskStatus.Pending),
         ).forEachIndexed { i, (subject, active, status) -> state.tasks += TaskEntry("$i", subject, active).apply { this.status = status } }
-        val review = ReviewState().apply {
-            files += FileReview("/work/weather/src/main/kotlin/weather/ForecastCache.kt", "", created = true).apply { update(CACHE) }
-        }
+        val review = workingReview()
         state.review = review
         state.editedFiles += review.files.map { it.path }
         state.activityExpanded = true
         state.busy = true
         state.status = "Waiting for permission…"
-        state.context = ContextUsage(used = 142_000, window = 1_000_000)
-        state.models = sampleModels
-        return state.withAgent("claude")
+        state.context = ContextUsage(used = 86_000, window = 264_000)
+        return state.withAgent("copilot")
+    }
+
+    /** What Copilot has changed so far in [workingChat]: the new cache. */
+    private fun workingReview() = ReviewState().apply {
+        files += FileReview("/work/weather/src/main/kotlin/weather/ForecastCache.kt", "", created = true).apply { update(CACHE) }
     }
 
     private fun commandsChat(): ChatState {
@@ -262,14 +277,14 @@ class ListingScreenshotsTest {
         )
         state.items += AssistantTextItem(state.newKey(), "The screen reloads on every configuration change. Keeping the state in the view model fixes it.")
         reducer.endTurn()
+        // Cursor's commands are the project's .cursor/commands files; it reports no context use.
         val commands = listOf(
-            SlashCommand("compact", "Free up context by summarizing the conversation so far", "<optional instructions>"),
-            SlashCommand("context", "Show current context usage", ""),
-            SlashCommand("code-review", "Review the current diff for correctness bugs", "[level]"),
+            SlashCommand("review-changes", "Review the uncommitted changes", ""),
+            SlashCommand("write-tests", "Write unit tests for the open file", ""),
+            SlashCommand("release-notes", "Draft release notes from recent commits", ""),
         )
         state.commands = commands
-        state.withAgent("antigravity")
-        state.context = ContextUsage(used = 24_000, window = 1_048_576)
+        state.withAgent("cursor")
         state.activeFile = ActiveFile("src/main/kotlin/weather/ForecastScreen.kt", null)
         state.attachments += FileAttachment("a2", "src/main/kotlin/weather/ForecastViewModel.kt")
         state.input.edit { append("Also check @Fore") }

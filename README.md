@@ -20,6 +20,26 @@ Not made by or affiliated with Anthropic, Cursor, GitHub, Google or OpenAI.
 Pick the agent for each new chat in its message box, or the default in **Settings → Tools → Agent Chat Suite → New
 Chats → Agent**. The plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
+## Install
+
+1. From [JetBrains Marketplace](https://plugins.jetbrains.com/plugin/36687-agent-chat-suite): **Settings → Plugins →
+   Marketplace**, search for Agent Chat Suite, install.
+2. Or get `AgentChat-<version>.zip` from [GitHub Releases](https://github.com/Jemshi101/AgentChatSuite/releases) (or
+   build it, below), then **Settings → Plugins → ⚙ → Install Plugin from Disk…**, pick the zip, restart.
+3. Install at least one agent CLI (Claude Code, Cursor, Antigravity, Codex with `codex-acp`, or GitHub Copilot) and
+   open the **Agent Chat** tool window on the right.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![Claude Code: a plan with its diagram](docs/screenshots/1-claude-code-plan.png) | ![Cursor: context and the review tab, light theme](docs/screenshots/2-cursor-light.png) |
+| **Claude Code**: a plan with its diagram, ready to build | **Cursor**: files as context, and the review tab (light theme) |
+| ![Antigravity: debug mode and fix with the agent](docs/screenshots/3-antigravity-debug-and-fix.png) | ![OpenAI Codex: chat and the review tab](docs/screenshots/4-codex-chat-and-review.png) |
+| **Antigravity**: Debug mode, and Fix with the agent | **OpenAI Codex**: an edit and the review tab |
+| ![GitHub Copilot: tasks and an edit to allow](docs/screenshots/5-copilot-tasks-and-permission.png) | |
+| **GitHub Copilot**: tasks, and an edit to allow, with its changes to review | |
+
 ## Features
 
 For every agent, where the agent allows it (Claude Code has all of them; editing an earlier message works with Claude
