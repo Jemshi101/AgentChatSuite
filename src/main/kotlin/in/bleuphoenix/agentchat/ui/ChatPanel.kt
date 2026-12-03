@@ -116,7 +116,9 @@ class ChatPanel(
     /** The name the user gave the chat ([rename]); the first message no longer names it. */
     private var customTitle: String? = null
 
-    /** A name for Claude's transcript that couldn't be saved yet (no message, so no transcript); see [saveTitle]. */
+    private val titles = ChatTitles.getInstance(project)
+
+    /** A name not saved to the history yet (no session or transcript before the first message); see [saveTitle]. */
     private var unsavedTitle: String? = null
 
     // Plans this chat registered with [plans]; removed when decided or when the chat closes.
@@ -641,13 +643,16 @@ class ChatPanel(
 
     // ---- History --------------------------------------------------------------------------------------------------
 
+    /** This project's past chats with the chat's agent, with the names given to them here ([ChatTitles]). */
+    private fun pastChats(): List<SessionInfo> = titles.applyTo(project.basePath?.let(backend::history).orEmpty())
+
     private fun loadRecentChats() = background {
-        val sessions = project.basePath?.let(backend::history).orEmpty()
+        val sessions = pastChats()
         onEdt { state.recent = sessions }
     }
 
     override fun openHistory() = background {
-        val sessions = project.basePath?.let(backend::history).orEmpty()
+        val sessions = pastChats()
         onEdt {
             val open = state.history
             if (open != null) open.sessions = sessions else state.history = HistoryState(sessions)
@@ -705,30 +710,38 @@ class ChatPanel(
         }
     }
 
+    /** Claude's chats are renamed in their transcript; other agents' in [ChatTitles], as they can't rename them. */
     override fun renameSession(session: SessionInfo, title: String) = background {
-        ChatHistory.rename(session, title)
+        if (session.file != null) ChatHistory.rename(session, title) else titles.rename(session.agent, session.id, title)
         if (session.id == this.session.sessionId) onEdt { customTitle = title; onTitle(title) }
         openHistory()
         loadRecentChats()
     }
 
     /**
-     * Names the chat [title], from its tab's Rename: the tab, and for Claude its transcript too, as `/rename` does, so
-     * the name shows in the history and the terminal. Other agents keep their own titles; the name stays on the tab.
+     * Names the chat [title], from its tab's Rename: the tab and the history. Claude's goes in its transcript, as
+     * `/rename` does, so the terminal shows it too; other agents' in [ChatTitles].
      */
     fun rename(title: String) {
         customTitle = title
         onTitle(title)
-        if (isClaude) {
-            unsavedTitle = title
-            saveTitle()
-        }
+        unsavedTitle = title
+        saveTitle()
     }
 
-    /** Writes [unsavedTitle] to Claude's transcript once there is one (after the chat's first message). */
+    /**
+     * Saves [unsavedTitle] once the chat has a session: other agents' right away, Claude's once its transcript exists
+     * (after the chat's first message).
+     */
     private fun saveTitle() {
         val title = unsavedTitle ?: return
-        val id = session.sessionId?.takeIf { isClaude } ?: return
+        val id = session.sessionId ?: return
+        if (!isClaude) {
+            titles.rename(backend.id, id, title)
+            unsavedTitle = null
+            loadRecentChats()
+            return
+        }
         background {
             val file = ChatHistory.transcript(workDir, id).takeIf { it.isFile } ?: return@background
             ChatHistory.rename(SessionInfo(id, file, title, file.lastModified()), title)
