@@ -58,6 +58,12 @@ class AgentChatSettings : SimplePersistentStateComponent<AgentChatSettings.Optio
         /** Chat text size, in percent of the IDE's (see [`in`.bleuphoenix.agentchat.ui.compose.ChatAppearance]). */
         var chatFontPercent by property(100)
 
+        /**
+         * Name each chat after what it's about: the agent's own name for it, or one asked of the agent after the first
+         * reply (a short extra request) when it doesn't name chats itself.
+         */
+        var nameChats by property(true)
+
         /** Ask Claude to bold the key facts in replies and plans, for skimming. */
         var emphasisInReplies by property(true)
 

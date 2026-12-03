@@ -65,6 +65,19 @@ object ChatHistory {
         session.file?.appendText(entry.toString() + "\n", StandardCharsets.UTF_8)
     }
 
+    /**
+     * Names the chat in [file] [title] as the CLI's own generated titles are (`ai-title`), so a name the user gives
+     * (`custom-title`) still wins.
+     */
+    fun nameGenerated(file: File, sessionId: String, title: String) {
+        val entry = JsonObject().apply {
+            addProperty("type", "ai-title")
+            addProperty("aiTitle", title)
+            addProperty("sessionId", sessionId)
+        }
+        file.appendText(entry.toString() + "\n", StandardCharsets.UTF_8)
+    }
+
     fun delete(session: SessionInfo): Boolean = session.file?.delete() == true
 
     private fun firstPrompt(file: File): String? = file.useLines(StandardCharsets.UTF_8) { lines ->

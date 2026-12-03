@@ -29,6 +29,8 @@ import `in`.bleuphoenix.agentchat.agent.SessionInfo
 import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import `in`.bleuphoenix.agentchat.backends.AgentBackends
 import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
+import `in`.bleuphoenix.agentchat.edit.InlineEditRunner
+import com.intellij.openapi.progress.EmptyProgressIndicator
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.InstructionFiles
 import `in`.bleuphoenix.agentchat.cli.ReadOnlyCommands
@@ -118,6 +120,15 @@ class ChatPanel(
 
     private val titles = ChatTitles.getInstance(project)
 
+    /** The chat's first message, until the chat has a proper name ([named]); see [nameChat]. */
+    private var firstMessage: String? = null
+
+    /** Whether the chat has a name better than its first message: the agent's, or one asked of it. */
+    private var named = false
+
+    /** Whether a name has been asked of the agent already ([nameChat]), so it's asked once. */
+    private var nameRequested = false
+
     /** A name not saved to the history yet (no session or transcript before the first message); see [saveTitle]. */
     private var unsavedTitle: String? = null
 
@@ -135,6 +146,7 @@ class ChatPanel(
         onTurnEnd = { ranShellCommand ->
             if (ranShellCommand) ide.refreshProject()
             saveTitle()
+            nameChat()
             devSteps.removeFirstOrNull()?.let(::runDevStep)
             if (turnEditedPaths.isNotEmpty()) {
                 reducer.addChanges(turnEditedPaths.toList(), reviews.state)
@@ -180,6 +192,7 @@ class ChatPanel(
             override fun onEvents(events: List<AgentEvent>) = onEdt {
                 if (session !== created) return@onEdt
                 events.forEach { event ->
+                    if (event is AgentEvent.TitleReported) agentTitle(event.title)
                     val answered = event is AgentEvent.PermissionRequested && (approveReadOnly(event) || declineInAskMode(event))
                     if (!answered) reducer.apply(event)
                 }
@@ -419,7 +432,11 @@ class ChatPanel(
 
     private fun sendMessage(text: String, attachments: List<Attachment>) {
         notifier.clear()
-        if (state.items.isEmpty() && customTitle == null) onTitle(text.lineSequence().first())
+        if (state.items.isEmpty()) {
+            firstMessage = text
+            // Until the agent names it (agentTitle, nameChat).
+            if (customTitle == null) onTitle(text.lineSequence().first())
+        }
         reducer.addUserMessage(text, attachments)
         currentTurn = (state.items.last() as UserItem).also { checkpoints.startTurn(it.key) }
         if (slashCommand(text) != null) {
@@ -727,6 +744,60 @@ class ChatPanel(
         onTitle(title)
         unsavedTitle = title
         saveTitle()
+    }
+
+    /**
+     * The agent named the chat (Cursor, Antigravity; Codex once it has): the tab takes the name, unless the user
+     * renamed it or it's only the first message again (Codex and Copilot start with that).
+     */
+    private fun agentTitle(title: String) {
+        if (customTitle != null) return
+        val first = firstMessage
+        if (first != null && ChatTitle.isJustTheMessage(title, first)) return
+        named = true
+        onTitle(title)
+    }
+
+    /**
+     * After the first reply, a chat the agent hasn't named is named by asking its agent once, in the background
+     * (Settings: Name chats). Claude's name goes in its transcript as its own titles do, others' in [ChatTitles], so
+     * the history shows it too. A name the user gives meanwhile wins.
+     */
+    private fun nameChat() {
+        val message = firstMessage ?: return
+        if (named || nameRequested || customTitle != null || !AgentChatSettings.options.nameChats) return
+        nameRequested = true
+        val reply = state.items.filterIsInstance<AssistantTextItem>().joinToString("\n") { it.text }
+        val agent = backend
+        val id = session.sessionId
+        background {
+            val name = try {
+                // Claude's quickest model is enough for a name; the other agents' print modes pick their own. Run
+                // outside the project: Copilot's print mode keeps a chat per folder, which would show in its history.
+                val dir = ChatTitle.workDir().path
+                ChatTitle.clean(InlineEditRunner.run(dir, ChatTitle.prompt(message, reply), "haiku", EmptyProgressIndicator(), agent = agent))
+            } catch (e: Exception) {
+                LOG.info("Couldn't name the chat: ${e.message}")
+                null
+            } ?: return@background
+            onEdt {
+                if (customTitle != null || named || disposed) return@onEdt
+                named = true
+                onTitle(name)
+                if (id != null) background { saveGeneratedTitle(agent, id, name) }
+            }
+        }
+    }
+
+    /** Keeps a name asked of the agent where the history finds it: Claude's transcript, or [ChatTitles]. */
+    private fun saveGeneratedTitle(agent: AgentBackend, id: String, name: String) {
+        if (agent !== ClaudeBackend) {
+            titles.rename(agent.id, id, name)
+        } else {
+            val file = ChatHistory.transcript(workDir, id).takeIf { it.isFile } ?: return
+            ChatHistory.nameGenerated(file, id, name)
+        }
+        loadRecentChats()
     }
 
     /**

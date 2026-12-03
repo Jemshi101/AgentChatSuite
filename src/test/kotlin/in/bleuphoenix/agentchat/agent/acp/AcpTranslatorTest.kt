@@ -48,6 +48,16 @@ class AcpTranslatorTest {
     }
 
     @Test
+    fun `the agent's name for the chat is reported, but not while replaying a past chat`() {
+        val translator = AcpTranslator()
+        assertEquals(
+            listOf(AgentEvent.TitleReported("Fix Greeting Typo")),
+            translator.update(json("""{"sessionUpdate": "session_info_update", "title": "Fix Greeting Typo"}""")),
+        )
+        assertEquals("Codex's thread status alone", emptyList<AgentEvent>(), translator.update(json("""{"sessionUpdate": "session_info_update", "_meta": {}}""")))
+    }
+
+    @Test
     fun `no models, no event`() {
         assertNull(AcpTranslator.models(json("""{"sessionId": "s"}"""), null))
     }

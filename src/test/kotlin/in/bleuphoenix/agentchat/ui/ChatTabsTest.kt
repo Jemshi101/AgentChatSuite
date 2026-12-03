@@ -5,6 +5,7 @@ import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
 import com.intellij.openapi.ui.TestInputDialog
 import com.intellij.openapi.util.Disposer
+import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import java.io.File
@@ -39,6 +40,7 @@ class ChatTabsTest : BasePlatformTestCase() {
             TestDialogManager.setTestDialog(TestDialog.DEFAULT)
             TestDialogManager.setTestInputDialog(TestInputDialog.DEFAULT)
             AgentChatSettings.options.cliPath = savedCliPath
+            AgentChatSettings.options.nameChats = true
             dir.deleteRecursively()
         } finally {
             super.tearDown()
@@ -102,6 +104,59 @@ class ChatTabsTest : BasePlatformTestCase() {
         TestDialogManager.setTestInputDialog { "   " }
         tabs.rename(tab)
         assertEquals("New chat", tab.title)
+    }
+
+    fun `test after the first reply, the chat is named by asking its agent`() {
+        File(dir, "reply.txt").writeText("\"Login crash fix.\"\n")
+        val tab = tabs.tabs.single()
+        tab.panel.suggest("The app crashes when I log in after rotating the phone")
+        tab.panel.send()
+        assertEquals("the first message names it until then", "The app crashes when I log in after rotating the phone", tab.title)
+
+        waitFor { tab.title == "Login crash fix" }
+        val prompt = File(dir, "prompts.txt").readText()
+        assertTrue(prompt, "The app crashes when I log in after rotating the phone" in prompt)
+        assertTrue("asked with Claude's quickest model", File(dir, "args.jsonl").readLines().any { "\"haiku\"" in it })
+    }
+
+    fun `test a chat renamed by the user isn't named for them`() {
+        File(dir, "reply.txt").writeText("Login crash fix\n")
+        val tab = tabs.tabs.single()
+        TestDialogManager.setTestInputDialog { "My name" }
+        tabs.rename(tab)
+        tab.panel.suggest("The app crashes when I log in")
+        tab.panel.send()
+        dispatchFor(1_500)
+        assertEquals("My name", tab.title)
+        assertFalse("not asked", File(dir, "prompts.txt").exists())
+    }
+
+    fun `test with Name chats off, the first message stays the name`() {
+        AgentChatSettings.options.nameChats = false
+        File(dir, "reply.txt").writeText("Login crash fix\n")
+        val tab = tabs.tabs.single()
+        tab.panel.suggest("The app crashes when I log in")
+        tab.panel.send()
+        dispatchFor(1_500)
+        assertEquals("The app crashes when I log in", tab.title)
+        assertFalse("not asked", File(dir, "prompts.txt").exists())
+    }
+
+    private fun waitFor(condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 15_000
+        while (!condition()) {
+            assertTrue("timed out", System.currentTimeMillis() < deadline)
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+            Thread.sleep(10)
+        }
+    }
+
+    private fun dispatchFor(ms: Long) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) {
+            PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+            Thread.sleep(10)
+        }
     }
 
     fun `test closing a chat that's still working asks first`() {

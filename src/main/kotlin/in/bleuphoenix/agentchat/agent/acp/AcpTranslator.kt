@@ -97,6 +97,10 @@ class AcpTranslator(
                 update.long("size")?.let { contextWindow = it }
                 update.long("used")?.let { out += AgentEvent.ContextUsed(it) }
             }
+            // Cursor and Antigravity name the chat; Codex and Copilot send its first message first.
+            "session_info_update" -> if (!replaying) {
+                update.str("title")?.trim()?.takeIf { it.isNotEmpty() }?.let { out += AgentEvent.TitleReported(it) }
+            }
             // The chat's own mode is the source of truth.
         }
         return out

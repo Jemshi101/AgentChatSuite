@@ -176,6 +176,14 @@ class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
                     )
             }
             row {
+                checkBox("Name chats after what they're about")
+                    .bindSelected({ options.nameChats }, { options.nameChats = it })
+                    .comment(
+                        "The tab takes the agent's name for the chat. Agents that don't name chats (Claude Code, GitHub " +
+                            "Copilot) are asked for one after the first reply: a short extra request.",
+                    )
+            }
+            row {
                 checkBox("Task list")
                     .bindSelected({ options.taskList }, { options.taskList = it })
                     .comment("Lets the agent keep a to-do list for longer tasks, shown above the message box.")

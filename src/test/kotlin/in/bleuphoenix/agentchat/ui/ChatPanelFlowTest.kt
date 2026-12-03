@@ -48,6 +48,8 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
         options.effort = null
         options.cliPath = launcher.path
         options.model = null
+        // These tests count the CLI's starts; naming a chat is one more (ChatTabsTest covers it).
+        options.nameChats = false
         File(project.basePath!!).mkdirs()
         // The light test project is shared: drop a rejection note another test may have left for the next message.
         ReviewService.getInstance(project).takeRejectionNote()
@@ -62,6 +64,7 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
             AgentChatSettings.options.model = savedModel
             AgentChatSettings.options.effort = savedEffort
             AgentChatSettings.options.agent = savedAgent
+            AgentChatSettings.options.nameChats = true
             dir.deleteRecursively()
         } finally {
             super.tearDown()

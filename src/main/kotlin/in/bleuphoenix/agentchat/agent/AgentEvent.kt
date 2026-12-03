@@ -23,6 +23,9 @@ sealed interface AgentEvent {
     /** The point just before the user's latest message, to fork at for editing or retrying it (ACP cursors). */
     data class MessageCursor(val id: String) : AgentEvent
 
+    /** The agent's name for the chat (ACP `session_info_update`), which may be just its first message. */
+    data class TitleReported(val title: String) : AgentEvent
+
     /** The agent's permission mode, in the agent's own terms (Claude: `--permission-mode` values). */
     data class ModeReported(val mode: String) : AgentEvent
 
