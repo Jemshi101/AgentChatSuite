@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.2"
+version = "0.1.3"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,8 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.3: A clearer description of what the plugin does for each agent, and how to get started with
+                  each one.</li>
               <li>0.1.2: Rename chats with every agent. Cursor, Antigravity, Codex and Copilot chats keep their new name
                   in the history and recent chats too, and the history page offers Rename for them (Delete stays
                   Claude Code's).</li>
