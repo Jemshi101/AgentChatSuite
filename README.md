@@ -1,8 +1,22 @@
 # Agent Chat Suite
 
-A Cursor-style chat for coding agents in Android Studio, IntelliJ IDEA and the other JetBrains IDEs. The plugin runs
-the agent CLIs you already use and draws the conversation in a tool window, so your sign-in, rules, skills and MCP
-servers apply as they do in the terminal. Every change an agent makes can be reviewed in the editor.
+**One chat for your coding agents, inside your IDE.** Work with Claude Code, Cursor, Antigravity, OpenAI Codex and
+GitHub Copilot in Android Studio, IntelliJ IDEA and every JetBrains IDE, in a Cursor-style chat where every change an
+agent makes can be reviewed before it stays.
+
+[![JetBrains Marketplace](https://img.shields.io/badge/JetBrains_Marketplace-Agent_Chat_Suite-6E56CF)](https://plugins.jetbrains.com/plugin/36687-agent-chat-suite)
+[![Release](https://img.shields.io/github/v/release/Jemshi101/AgentChatSuite?color=6E56CF)](https://github.com/Jemshi101/AgentChatSuite/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-6E56CF)](LICENSE)
+
+![The five agents in one chat](docs/screenshots/0-five-agents.png)
+
+No new account and no new subscription: the plugin runs the agent CLIs you already use, so your sign-in, rules,
+skills and MCP servers apply as they do in the terminal.
+
+- **Review every change**: accept or reject each hunk in a changes tab or right in the editor, or undo a whole turn.
+- **Plans you can trust**: read and edit the agent's plan, with flowcharts and a to-do list, then press **Build**.
+- **You stay in control**: Agent, auto-edit, Plan, Ask, Debug and Auto modes, and a diff before you allow an edit.
+- **Made for Android Studio too**: send Logcat output to fix, Fix on Alt+Enter, edit in place, commit messages.
 
 Based on [Claude Chat Suite](https://github.com/Jemshi101/ClaudeChat) 2.53.1, and maintained separately from it.
 Not made by or affiliated with Anthropic, Cursor, GitHub, Google or OpenAI.
@@ -33,12 +47,12 @@ Chats → Agent**. The plan is in [`docs/PLAN.md`](docs/PLAN.md).
 
 | | |
 |---|---|
-| ![Claude Code: a plan with its diagram](docs/screenshots/1-claude-code-plan.png) | ![Cursor: context and the review tab, light theme](docs/screenshots/2-cursor-light.png) |
-| **Claude Code**: a plan with its diagram, ready to build | **Cursor**: files as context, and the review tab (light theme) |
-| ![Antigravity: debug mode and fix with the agent](docs/screenshots/3-antigravity-debug-and-fix.png) | ![OpenAI Codex: chat and the review tab](docs/screenshots/4-codex-chat-and-review.png) |
-| **Antigravity**: Debug mode, and Fix with the agent | **OpenAI Codex**: an edit and the review tab |
-| ![GitHub Copilot: tasks and an edit to allow](docs/screenshots/5-copilot-tasks-and-permission.png) | |
-| **GitHub Copilot**: tasks, and an edit to allow, with its changes to review | |
+| ![Claude Code: plans you can read, edit and build](docs/screenshots/1-claude-code-plan.png) | ![Cursor: give it the right context](docs/screenshots/2-cursor-light.png) |
+| **Claude Code**: plans you can read, edit and build | **Cursor**: the right context, and its changes to review (light theme) |
+| ![Antigravity: debug and fix without leaving the IDE](docs/screenshots/3-antigravity-debug-and-fix.png) | ![OpenAI Codex: review every change before it stays](docs/screenshots/4-codex-chat-and-review.png) |
+| **Antigravity**: debug and fix without leaving the IDE | **OpenAI Codex**: review every change before it stays |
+| ![GitHub Copilot: you stay in control](docs/screenshots/5-copilot-tasks-and-permission.png) | |
+| **GitHub Copilot**: asks before each edit, with the change to review | |
 
 ## Features
 

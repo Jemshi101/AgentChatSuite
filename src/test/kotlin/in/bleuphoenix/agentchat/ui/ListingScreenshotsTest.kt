@@ -1,16 +1,32 @@
 package `in`.bleuphoenix.agentchat.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
@@ -34,7 +50,9 @@ import `in`.bleuphoenix.agentchat.ui.compose.ChatScreen
 import `in`.bleuphoenix.agentchat.ui.compose.PlanDocumentView
 import `in`.bleuphoenix.agentchat.ui.compose.ProvideModernMarkdown
 import `in`.bleuphoenix.agentchat.ui.compose.ReviewDocumentView
+import `in`.bleuphoenix.agentchat.ui.compose.chatColors
 import org.jetbrains.jewel.intui.markdown.standalone.ProvideMarkdownStyling
+import org.jetbrains.jewel.ui.component.Text
 import org.jetbrains.jewel.intui.standalone.theme.IntUiTheme
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Test
@@ -53,33 +71,158 @@ class ListingScreenshotsTest {
     private val enabled = System.getenv("AGENTCHAT_SCREENSHOTS") == "1"
     private val outDir = File("docs/screenshots")
 
-    // One screenshot per agent, each showing what that agent does in the chat.
+    // The overview first, then one screenshot per agent, each with a headline saying what it shows.
 
     @Test
-    fun `Claude Code - a plan with its diagram`() = shoot("1-claude-code-plan", dark = true) {
+    fun `the five agents`() = shoot("0-five-agents", dark = true) { AgentsOverview() }
+
+    @Test
+    fun `Claude Code - a plan with its diagram`() = shoot(
+        "1-claude-code-plan", dark = true,
+        Caption("Plans you can read, edit and build", "Claude Code drafts the plan with a flowchart and a to-do list. Edit it, then Build."),
+    ) {
         Panels(chat = { ChatScreen(planChat(), NoActions) }) {
             PlanDocumentView(PLAN, PlanService.PendingPlan(build = {}, revise = {}), onUrlClick = {})
         }
     }
 
     @Test
-    fun `Cursor - context and the review tab, in the light theme`() = shoot("2-cursor-light", dark = false) {
+    fun `Cursor - context and the review tab, in the light theme`() = shoot(
+        "2-cursor-light", dark = false,
+        Caption("Give it the right context", "Cursor with the open file, selected lines and @ files, and its changes in a review tab."),
+    ) {
         Panels(chat = { ChatScreen(commandsChat(), NoActions) }) { ReviewDocumentView(sampleReview(), NoReviewActions) }
     }
 
     @Test
-    fun `Antigravity - debug mode and fix with the agent`() = shoot("3-antigravity-debug-and-fix", dark = true) {
+    fun `Antigravity - debug mode and fix with the agent`() = shoot(
+        "3-antigravity-debug-and-fix", dark = true,
+        Caption("Debug and fix without leaving the IDE", "Antigravity in Debug mode walks the bug with you; Alt+Enter on an error asks it to fix that."),
+    ) {
         Panels(chat = { ChatScreen(debugChat(), NoActions) }) { ChatScreen(fixChat(), NoActions) }
     }
 
     @Test
-    fun `OpenAI Codex - chat and the review tab`() = shoot("4-codex-chat-and-review", dark = true) {
+    fun `OpenAI Codex - chat and the review tab`() = shoot(
+        "4-codex-chat-and-review", dark = true,
+        Caption("Review every change before it stays", "Accept or reject OpenAI Codex's edits hunk by hunk, in the review tab or right in the editor."),
+    ) {
         Panels(chat = { ChatScreen(reviewedChat(), NoActions) }) { ReviewDocumentView(sampleReview(), NoReviewActions) }
     }
 
     @Test
-    fun `GitHub Copilot - tasks and an edit to allow`() = shoot("5-copilot-tasks-and-permission", dark = true) {
+    fun `GitHub Copilot - tasks and an edit to allow`() = shoot(
+        "5-copilot-tasks-and-permission", dark = true,
+        Caption("You stay in control", "GitHub Copilot asks before each edit: review the change, then Allow. Its to-dos track the work."),
+    ) {
         Panels(chat = { ChatScreen(workingChat(), NoActions) }) { ReviewDocumentView(workingReview(), NoReviewActions) }
+    }
+
+    // ---- The overview ----
+
+    /** What each agent brings, as the plugin supports it (docs/PLAN.md, feature mapping). */
+    private class AgentCard(val name: String, val via: String, val points: List<String>)
+
+    private val agentCards = listOf(
+        AgentCard("Claude Code", "claude", listOf("Plans, effort and compaction", "Edit or retry earlier messages", "Sub-agents and background tasks")),
+        AgentCard("Cursor", "agent acp", listOf("Cursor's models, plans and Ask", "Commands from .cursor/commands", "Its rules and MCP servers")),
+        AgentCard("Antigravity", "agy acp", listOf("Gemini models with thinking levels", "Asks before each edit", "Plans you approve in the chat")),
+        AgentCard("OpenAI Codex", "codex-acp", listOf("Sandbox modes, reasoning effort", "Edit or retry earlier messages", "MCP servers through codex mcp")),
+        AgentCard("GitHub Copilot", "copilot --acp", listOf("Asks before each edit, with the diff", "Plans and to-do lists", "Instructions and MCP from .github")),
+    )
+
+    /** The lead screenshot: the plugin's promise, the five agents, and what every chat has. */
+    @Composable
+    private fun AgentsOverview() {
+        val colors = chatColors()
+        Column(Modifier.fillMaxSize().background(colors.background)) {
+            CaptionBar(Caption("One chat for your coding agents", "Claude Code, Cursor, Antigravity, OpenAI Codex and GitHub Copilot, in Android Studio and every JetBrains IDE."), tall = true)
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Max).padding(horizontal = 32.dp, vertical = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                agentCards.forEach { card ->
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.userBubble)
+                            .border(1.dp, colors.border, RoundedCornerShape(12.dp))
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(card.name, style = TextStyle(fontSize = 21.sp, fontWeight = FontWeight.Bold), color = colors.text)
+                        Text(card.via, style = TextStyle(fontSize = 13.sp, fontFamily = FontFamily.Monospace), color = colors.brand)
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
+                        card.points.forEach { point ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("✓", style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold), color = colors.brand)
+                                Text(point, style = TextStyle(fontSize = 15.sp, lineHeight = 21.sp), color = colors.text)
+                            }
+                        }
+                    }
+                }
+            }
+            Text(
+                "Every chat, with every agent",
+                style = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold),
+                color = colors.text,
+                modifier = Modifier.padding(start = 32.dp, top = 4.dp, bottom = 14.dp),
+            )
+            val everyChat = listOf(
+                "Review each change" to "Accept or reject every hunk, in a tab or the editor",
+                "Plans as documents" to "Flowcharts, an editable to-do list and Build",
+                "Your own setup" to "Your sign-in, rules, skills and MCP servers",
+                "Checkpoints" to "Undo a whole turn of changes",
+                "In the IDE" to "Edit in place, Fix on Alt+Enter, commit messages",
+                "Chats in tabs" to "History, @ files, images, voice and queued messages",
+            )
+            Column(Modifier.padding(horizontal = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                everyChat.chunked(3).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        row.forEach { (title, detail) ->
+                            Column(
+                                Modifier.weight(1f)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(colors.subtleFill)
+                                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(title, style = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.Bold), color = colors.text)
+                                Text(detail, style = TextStyle(fontSize = 14.sp), color = colors.muted)
+                            }
+                        }
+                    }
+                }
+            }
+            Box(Modifier.weight(1f))
+            // What it costs and what it needs, along the bottom.
+            Row(
+                Modifier.fillMaxWidth().background(colors.subtleFill).padding(horizontal = 32.dp, vertical = 18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                listOf("Free and open source (GPL-3.0)", "Uses the agent CLIs you already have", "Installs beside Claude Chat Suite").forEach {
+                    Text(it, style = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium), color = colors.muted)
+                }
+            }
+        }
+    }
+
+    /** A screenshot's headline and the line under it. */
+    private class Caption(val title: String, val subtitle: String)
+
+    /** The headline across the top, on the plugin's violet; [CAPTION_HEIGHT] high, so the panels under it keep theirs. */
+    @Composable
+    private fun CaptionBar(caption: Caption, tall: Boolean = false) {
+        Column(
+            Modifier.fillMaxWidth()
+                .then(if (tall) Modifier else Modifier.height(CAPTION_HEIGHT.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF5B45B8), Color(0xFF6E56CF), Color(0xFF8B74E0))))
+                .padding(horizontal = 32.dp, vertical = if (tall) 34.dp else 0.dp),
+            verticalArrangement = if (tall) Arrangement.spacedBy(10.dp) else Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+        ) {
+            Text(caption.title, style = TextStyle(fontSize = if (tall) 34.sp else 24.sp, fontWeight = FontWeight.Bold), color = Color.White)
+            Text(caption.subtitle, style = TextStyle(fontSize = if (tall) 17.sp else 14.sp), color = Color.White.copy(alpha = 0.88f))
+        }
     }
 
     // ---- Sample chats ----
@@ -331,12 +474,28 @@ class ListingScreenshotsTest {
         }
     }
 
-    private fun shoot(name: String, dark: Boolean, content: @Composable () -> Unit) {
+    /** Draws [content] to docs/screenshots/[name].png, under [caption]'s headline when there is one. */
+    private fun shoot(name: String, dark: Boolean, caption: Caption? = null, content: @Composable () -> Unit) {
         if (!enabled) return
         outDir.mkdirs()
         val density = 1.5f
-        val scene = ImageComposeScene((WIDTH * density).toInt(), (HEIGHT * density).toInt(), Density(density)) {
-            IntUiTheme(isDark = dark) { ProvideMarkdownStyling { ProvideModernMarkdown { content() } } }
+        // Every listing image is the same size: the panels' height plus the headline's.
+        val height = HEIGHT + CAPTION_HEIGHT
+        val scene = ImageComposeScene((WIDTH * density).toInt(), (height * density).toInt(), Density(density)) {
+            IntUiTheme(isDark = dark) {
+                ProvideMarkdownStyling {
+                    ProvideModernMarkdown {
+                        if (caption == null) {
+                            content()
+                        } else {
+                            Column(Modifier.fillMaxSize().background(chatColors().background)) {
+                                CaptionBar(caption)
+                                Box(Modifier.weight(1f)) { content() }
+                            }
+                        }
+                    }
+                }
+            }
         }
         try {
             // Markdown is parsed off the UI thread; render frames until it has landed.
@@ -356,6 +515,9 @@ class ListingScreenshotsTest {
         const val WIDTH = 1280
         const val HEIGHT = 800
         const val CHAT_WIDTH = 480
+
+        /** The headline bar above each agent's screenshot. */
+        const val CAPTION_HEIGHT = 84
 
         /** Actions that do nothing: these chats are only drawn. */
         val NoActions: ChatActions = Proxy.newProxyInstance(ChatActions::class.java.classLoader, arrayOf(ChatActions::class.java)) { _, method, _ ->
