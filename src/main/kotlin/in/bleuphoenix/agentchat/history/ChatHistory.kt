@@ -24,6 +24,10 @@ object ChatHistory {
     /** The CLI names a project's folder after its path with every character other than a letter or digit as '-'. */
     fun directoryName(projectPath: String): String = projectPath.replace(Regex("[^A-Za-z0-9]"), "-")
 
+    /** Where the CLI keeps session [sessionId]'s transcript for [projectPath]; it exists once the chat has a message. */
+    fun transcript(projectPath: String, sessionId: String, rootDir: File = root): File =
+        File(File(rootDir, directoryName(projectPath)), "$sessionId.jsonl")
+
     /** Sessions for [projectPath], newest first; transcripts without a message from the user are left out. */
     fun list(projectPath: String, rootDir: File = root): List<SessionInfo> {
         val dir = File(rootDir, directoryName(projectPath))

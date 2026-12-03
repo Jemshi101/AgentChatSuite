@@ -25,16 +25,32 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.isCtrlPressed
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.intellij.openapi.util.SystemInfoRt
 import org.jetbrains.jewel.ui.component.Text
 
-/** The chats as tabs along the top, each with its own ×; scrolls sideways when they don't fit. */
+/**
+ * The chats as tabs along the top, each with its own ×; scrolls sideways when they don't fit. A right-click on a tab
+ * calls [onContextMenu] for its menu (Rename, Close, Close Others).
+ */
 @Composable
-fun ChatTabStrip(titles: List<String>, selected: Int, onSelect: (Int) -> Unit, onClose: (Int) -> Unit) {
+fun ChatTabStrip(
+    titles: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    onClose: (Int) -> Unit,
+    onContextMenu: (Int) -> Unit = {},
+) {
     val colors = chatColors()
     Column(Modifier.fillMaxWidth().background(colors.background)) {
         Row(
@@ -42,15 +58,22 @@ fun ChatTabStrip(titles: List<String>, selected: Int, onSelect: (Int) -> Unit, o
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             titles.forEachIndexed { index, title ->
-                ChatTabView(title, selected = index == selected, onSelect = { onSelect(index) }, onClose = { onClose(index) })
+                ChatTabView(
+                    title,
+                    selected = index == selected,
+                    onSelect = { onSelect(index) },
+                    onClose = { onClose(index) },
+                    onContextMenu = { onContextMenu(index) },
+                )
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.6f)))
     }
 }
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun ChatTabView(title: String, selected: Boolean, onSelect: () -> Unit, onClose: () -> Unit) {
+private fun ChatTabView(title: String, selected: Boolean, onSelect: () -> Unit, onClose: () -> Unit, onContextMenu: () -> Unit) {
     val colors = chatColors()
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -68,6 +91,11 @@ private fun ChatTabView(title: String, selected: Boolean, onSelect: () -> Unit, 
                 )
                 .hoverable(interaction)
                 .pointerHoverIcon(PointerIcon.Hand)
+                // Right-click (or Ctrl+click on macOS) opens the tab's menu.
+                .onPointerEvent(PointerEventType.Press) { event ->
+                    val ctrlClick = event.buttons.isPrimaryPressed && event.keyboardModifiers.isCtrlPressed && SystemInfoRt.isMac
+                    if (event.buttons.isSecondaryPressed || ctrlClick) onContextMenu()
+                }
                 .clickable(onClick = onSelect)
                 .padding(start = 10.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
             verticalAlignment = Alignment.CenterVertically,

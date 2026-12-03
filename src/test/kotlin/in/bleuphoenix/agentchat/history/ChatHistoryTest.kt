@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import `in`.bleuphoenix.agentchat.agent.SessionInfo
 import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
@@ -38,6 +39,15 @@ class ChatHistoryTest {
     @Test
     fun `project folders are named like the CLI names them`() {
         assertEquals("-Users-me-Developer-Flutter-Workspace-Acme", ChatHistory.directoryName("/Users/me/Developer/Flutter_Workspace/Acme"))
+    }
+
+    @Test
+    fun `a session's transcript is where the history finds it, and a rename shows there`() {
+        val file = transcript("s1", 1_000_000, user("Fix the login bug"))
+        assertEquals(file, ChatHistory.transcript(project, "s1", root.root))
+
+        ChatHistory.rename(SessionInfo("s1", file, "Fix the login bug", 1_000_000), "Login fix")
+        assertEquals("Login fix", ChatHistory.list(project, root.root).single().title)
     }
 
     @Test

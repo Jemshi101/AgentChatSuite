@@ -3,6 +3,7 @@ package `in`.bleuphoenix.agentchat.ui
 import com.intellij.openapi.ui.Messages
 import com.intellij.openapi.ui.TestDialog
 import com.intellij.openapi.ui.TestDialogManager
+import com.intellij.openapi.ui.TestInputDialog
 import com.intellij.openapi.util.Disposer
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
@@ -36,6 +37,7 @@ class ChatTabsTest : BasePlatformTestCase() {
     override fun tearDown() {
         try {
             TestDialogManager.setTestDialog(TestDialog.DEFAULT)
+            TestDialogManager.setTestInputDialog(TestInputDialog.DEFAULT)
             AgentChatSettings.options.cliPath = savedCliPath
             dir.deleteRecursively()
         } finally {
@@ -79,6 +81,27 @@ class ChatTabsTest : BasePlatformTestCase() {
         tab.panel.suggest("Fix the login bug\nwith details")
         tab.panel.send()
         assertEquals("Fix the login bug", tab.title)
+    }
+
+    fun `test Rename on the tab names the chat, and its first message doesn't rename it`() {
+        val tab = tabs.tabs.single()
+        TestDialogManager.setTestInputDialog { "  Login fix  " }
+        tabs.rename(tab)
+        assertEquals("Login fix", tab.title)
+
+        tab.panel.suggest("Fix the login bug")
+        tab.panel.send()
+        assertEquals("Login fix", tab.title)
+    }
+
+    fun `test Rename keeps the name when cancelled or left empty`() {
+        val tab = tabs.tabs.single()
+        TestDialogManager.setTestInputDialog { null }
+        tabs.rename(tab)
+        assertEquals("New chat", tab.title)
+        TestDialogManager.setTestInputDialog { "   " }
+        tabs.rename(tab)
+        assertEquals("New chat", tab.title)
     }
 
     fun `test closing a chat that's still working asks first`() {

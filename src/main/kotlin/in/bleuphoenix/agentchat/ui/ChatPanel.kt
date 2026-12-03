@@ -113,6 +113,12 @@ class ChatPanel(
     /** Whether Claude has been told how Debug mode works since the chat last switched to it. */
     private var debugExplained = false
 
+    /** The name the user gave the chat ([rename]); the first message no longer names it. */
+    private var customTitle: String? = null
+
+    /** A name for Claude's transcript that couldn't be saved yet (no message, so no transcript); see [saveTitle]. */
+    private var unsavedTitle: String? = null
+
     // Plans this chat registered with [plans]; removed when decided or when the chat closes.
     private val pendingPlanPaths = mutableSetOf<String>()
 
@@ -126,6 +132,7 @@ class ChatPanel(
         onToolSucceeded = { item, result -> if (item.name in FILE_EDITING_TOOLS) item.filePath?.let { fileEdited(it, result) } },
         onTurnEnd = { ranShellCommand ->
             if (ranShellCommand) ide.refreshProject()
+            saveTitle()
             devSteps.removeFirstOrNull()?.let(::runDevStep)
             if (turnEditedPaths.isNotEmpty()) {
                 reducer.addChanges(turnEditedPaths.toList(), reviews.state)
@@ -410,7 +417,7 @@ class ChatPanel(
 
     private fun sendMessage(text: String, attachments: List<Attachment>) {
         notifier.clear()
-        if (state.items.isEmpty()) onTitle(text.lineSequence().first())
+        if (state.items.isEmpty() && customTitle == null) onTitle(text.lineSequence().first())
         reducer.addUserMessage(text, attachments)
         currentTurn = (state.items.last() as UserItem).also { checkpoints.startTurn(it.key) }
         if (slashCommand(text) != null) {
@@ -700,9 +707,34 @@ class ChatPanel(
 
     override fun renameSession(session: SessionInfo, title: String) = background {
         ChatHistory.rename(session, title)
-        if (session.id == this.session.sessionId) onEdt { onTitle(title) }
+        if (session.id == this.session.sessionId) onEdt { customTitle = title; onTitle(title) }
         openHistory()
         loadRecentChats()
+    }
+
+    /**
+     * Names the chat [title], from its tab's Rename: the tab, and for Claude its transcript too, as `/rename` does, so
+     * the name shows in the history and the terminal. Other agents keep their own titles; the name stays on the tab.
+     */
+    fun rename(title: String) {
+        customTitle = title
+        onTitle(title)
+        if (isClaude) {
+            unsavedTitle = title
+            saveTitle()
+        }
+    }
+
+    /** Writes [unsavedTitle] to Claude's transcript once there is one (after the chat's first message). */
+    private fun saveTitle() {
+        val title = unsavedTitle ?: return
+        val id = session.sessionId?.takeIf { isClaude } ?: return
+        background {
+            val file = ChatHistory.transcript(workDir, id).takeIf { it.isFile } ?: return@background
+            ChatHistory.rename(SessionInfo(id, file, title, file.lastModified()), title)
+            onEdt { if (unsavedTitle == title) unsavedTitle = null }
+            loadRecentChats()
+        }
     }
 
     override fun deleteSession(session: SessionInfo) {
