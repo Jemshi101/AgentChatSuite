@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.1"
+version = "0.1.2"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,9 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.2: Rename chats with every agent. Cursor, Antigravity, Codex and Copilot chats keep their new name
+                  in the history and recent chats too, and the history page offers Rename for them (Delete stays
+                  Claude Code's).</li>
               <li>0.1.1: Rename a chat from its tab: right-click (or Ctrl+click on macOS) a tab for Rename…, Close and
                   Close Other Chats. A Claude Code chat's new name is saved to its history too, as /rename does.</li>
               <li>0.1.0: First version of Agent Chat Suite, based on Claude Chat Suite 2.53.1, with Cursor,
