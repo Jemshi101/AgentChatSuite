@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.4"
+version = "0.1.5"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,12 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.5: New chats use the first installed agent until you choose one. An agent that isn't installed
+                  can be picked, and the chat offers to install it (Install, Check again). Settings has an Agents
+                  section with each agent's path, Check and Install, and Claude Code's own options in their own section.
+                  Agents that don't offer "Always allow" (Antigravity) get the plugin's own. Tests and code analysis
+                  (Gradle test and lint tasks, flutter test, npm test, pytest…) run without asking; turn it off in
+                  Settings. Tool cards show paths relative to the project.</li>
               <li>0.1.4: Chats are named after what they're about, not their first message: the agent's own name for
                   the chat, or for Claude Code and GitHub Copilot a short name asked of the agent after its first reply.
                   The name shows in the history too, and a name you give wins. Turn it off in Settings: Name chats after
