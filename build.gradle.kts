@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.5"
+version = "0.1.6"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,9 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.6: Antigravity and Cursor install on Windows too. Every agent's install command can be selected
+                  and copied, in the chat and in Settings. PowerShell scripts that only read the project, as agents run
+                  them on Windows, no longer ask. The chat's scrollbar moves the same way as the conversation.</li>
               <li>0.1.5: New chats use the first installed agent until you choose one. An agent that isn't installed
                   can be picked, and the chat offers to install it (Install, Check again). Settings has an Agents
                   section with each agent's path, Check and Install, and Claude Code's own options in their own section.
