@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.6"
+version = "0.1.7"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,9 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.7: On Windows, agents' PowerShell commands that move into the project and run read-only programs
+                  (Set-Location …; git status; flutter --version) no longer ask. flutter, dart and git --version count
+                  as read-only everywhere.</li>
               <li>0.1.6: Antigravity and Cursor install on Windows too. Every agent's install command can be selected
                   and copied, in the chat and in Settings. PowerShell scripts that only read the project, as agents run
                   them on Windows, no longer ask. The chat's scrollbar moves the same way as the conversation.</li>
