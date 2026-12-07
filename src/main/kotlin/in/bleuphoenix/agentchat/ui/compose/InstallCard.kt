@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import `in`.bleuphoenix.agentchat.ui.ChatState
 import org.jetbrains.jewel.ui.component.DefaultButton
+import org.jetbrains.jewel.ui.component.Link
 import org.jetbrains.jewel.ui.component.OutlinedButton
 import org.jetbrains.jewel.ui.component.Text
 
@@ -55,6 +57,7 @@ fun InstallCard(state: ChatState, actions: ChatActions) {
                 style = smallStyle(),
                 color = colors.muted,
             )
+            state.installCommands[state.agent]?.let { command -> CommandBox(command, actions) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 InstallButton(state, actions, state.agent, "Install $name", primary = true)
                 OutlinedButton(onClick = { actions.recheckAgents() }, enabled = state.installing == null) { Text("Check again") }
@@ -66,11 +69,31 @@ fun InstallCard(state: ChatState, actions: ChatActions) {
     }
 }
 
+/** The install command, to select or copy and run in a terminal instead of Install. */
+@Composable
+private fun CommandBox(command: String, actions: ChatActions) {
+    val colors = chatColors()
+    val shape = RoundedCornerShape(6.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(colors.background).border(1.dp, colors.border, shape)
+            .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SelectionContainer(Modifier.weight(1f)) { Text(command, style = monoStyle()) }
+        Link("Copy", onClick = { actions.copyText(command) })
+    }
+}
+
+/** One agent in the first-setup list: its name, Install, and its command to copy. */
 @Composable
 private fun AgentInstallRow(state: ChatState, actions: ChatActions, id: String, label: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f))
-        InstallButton(state, actions, id, "Install", primary = false)
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            InstallButton(state, actions, id, "Install", primary = false)
+        }
+        state.installCommands[id]?.let { command -> CommandBox(command, actions) }
     }
 }
 

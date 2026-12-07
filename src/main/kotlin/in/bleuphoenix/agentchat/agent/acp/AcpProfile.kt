@@ -106,17 +106,35 @@ abstract class AcpProfile(val id: String, val displayName: String) {
         "The plan is approved. Implement it as written below, including any edits I made to it. Don't edit the plan " +
             "itself.\n\n$plan"
 
+    /**
+     * The first of [paths] that exists (`~` is the home folder, `%LOCALAPPDATA%` Windows' local app data, where its
+     * installers put CLIs: an IDE already running doesn't see the PATH they extend), else one of [onPath] on the PATH.
+     */
     protected fun firstExecutable(vararg paths: String, onPath: List<String> = emptyList()): String? =
-        paths.map { it.replaceFirst("~", System.getProperty("user.home")) }.firstOrNull { File(it).canExecute() }
+        paths.mapNotNull(::expand).firstOrNull { File(it).isFile && File(it).canExecute() }
             ?: onPath.firstNotNullOfOrNull { Executables.findInPath(it) }
+
+    private fun expand(path: String): String? {
+        val home = path.replaceFirst("~", System.getProperty("user.home"))
+        if (!home.startsWith("%LOCALAPPDATA%")) return home
+        val local = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() } ?: return null
+        return local + home.removePrefix("%LOCALAPPDATA%")
+    }
 }
 
 /** Cursor's `agent acp`. Writes files and runs commands itself; asks only for what its allowlist doesn't allow. */
 object CursorProfile : AcpProfile("cursor", "Cursor") {
-    override fun findExecutable() = firstExecutable("~/.local/bin/agent", "~/.local/bin/cursor-agent", onPath = listOf("agent", "cursor-agent"))
+    override fun findExecutable() = firstExecutable(
+        "~/.local/bin/agent", "~/.local/bin/cursor-agent",
+        "%LOCALAPPDATA%\\cursor-agent\\agent.cmd", "%LOCALAPPDATA%\\cursor-agent\\cursor-agent.cmd",
+        onPath = listOf("agent", "cursor-agent"),
+    )
     override val arguments = listOf("acp")
-    override val installHint = "Install the Cursor CLI (curl https://cursor.com/install -fsS | bash)."
-    override val installCommand = InstallCommand(posix = "curl https://cursor.com/install -fsS | bash", windows = null)
+    override val installHint = "Install the Cursor CLI."
+    override val installCommand = InstallCommand(
+        posix = "curl https://cursor.com/install -fsS | bash",
+        windows = "irm 'https://cursor.com/install?win32=true' | iex",
+    )
     override val signInHint = "Run `agent login` in a terminal to sign in to Cursor."
 
     /** `agent login` opens the browser and finishes once signed in there; `agent status` names the account. */
@@ -171,12 +189,15 @@ object CursorProfile : AcpProfile("cursor", "Cursor") {
  * agent, and is often first on the PATH, so the CLI's install location is checked first and the editor's skipped.
  */
 object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
-    override fun findExecutable() = firstExecutable("~/.local/bin/agy")
+    override fun findExecutable() = firstExecutable("~/.local/bin/agy", "%LOCALAPPDATA%\\agy\\bin\\agy.exe")
         ?: Executables.findInPath("agy")?.takeUnless { it.contains(".antigravity") }
 
     override val arguments = listOf("acp")
-    override val installHint = "Install the Antigravity CLI (curl -fsSL https://antigravity.google/cli/install.sh | bash)."
-    override val installCommand = InstallCommand(posix = "curl -fsSL https://antigravity.google/cli/install.sh | bash", windows = null)
+    override val installHint = "Install the Antigravity CLI."
+    override val installCommand = InstallCommand(
+        posix = "curl -fsSL https://antigravity.google/cli/install.sh | bash",
+        windows = "irm https://antigravity.google/cli/install.ps1 | iex",
+    )
     override val signInHint = "Run `~/.local/bin/agy acp --login` in a terminal to sign in to Antigravity."
 
     /** `agy acp --login` prints a Google sign-in address, reads the code the page shows, and names the account. */
@@ -227,7 +248,7 @@ object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
 object CopilotProfile : AcpProfile("copilot", "GitHub Copilot") {
     override fun findExecutable() = firstExecutable("/opt/homebrew/bin/copilot", "/usr/local/bin/copilot", onPath = listOf("copilot"))
     override val arguments = listOf("--acp")
-    override val installHint = "Install the GitHub Copilot CLI (npm install -g @github/copilot)."
+    override val installHint = "Install the GitHub Copilot CLI with npm (it comes with Node.js), with a Copilot plan that allows the CLI."
     override val installCommand = "npm install -g @github/copilot".let { InstallCommand(it, it, needsNpm = true) }
     override val signInHint = "Run `copilot login` in a terminal to sign in to GitHub Copilot."
 
@@ -297,8 +318,7 @@ object CodexProfile : AcpProfile("codex", "OpenAI Codex") {
     fun codex() = firstExecutable("/opt/homebrew/bin/codex", "/usr/local/bin/codex", onPath = listOf("codex"))
 
     override val arguments = emptyList<String>()
-    override val installHint =
-        "Install the Codex CLI and its ACP adapter (npm install -g @openai/codex @agentclientprotocol/codex-acp)."
+    override val installHint = "Install the Codex CLI and its ACP adapter with npm (it comes with Node.js)."
     override val signInHint = "Run `codex login` in a terminal to sign in to Codex."
 
     /** `codex login` signs in with ChatGPT in the browser and catches the result itself; `codex login status` says how. */

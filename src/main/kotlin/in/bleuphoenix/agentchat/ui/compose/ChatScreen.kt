@@ -106,7 +106,8 @@ private fun Conversation(state: ChatState, actions: ChatActions) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        VerticallyScrollableContainer(listState, Modifier.fillMaxSize()) {
+        // The scrollbar follows the list's reversed layout, so it moves the way the conversation does.
+        VerticallyScrollableContainer(listState, Modifier.fillMaxSize(), reverseLayout = true) {
             LazyColumn(
                 state = listState,
                 reverseLayout = true,

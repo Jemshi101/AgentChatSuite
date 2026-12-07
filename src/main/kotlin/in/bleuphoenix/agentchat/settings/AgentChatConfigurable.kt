@@ -23,6 +23,8 @@ import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.openapi.keymap.KeymapUtil
 import com.intellij.ui.dsl.builder.Panel
+import com.intellij.openapi.ide.CopyPasteManager
+import java.awt.datatransfer.StringSelection
 import `in`.bleuphoenix.agentchat.agent.AgentBackend
 import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import `in`.bleuphoenix.agentchat.backends.AgentBackends
@@ -333,7 +335,13 @@ class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
                 button("Install…") { AgentInstaller.install(null, agent) { lookUp(agent, field, status) } }
             }
         }
-        row("") { status = cell(JBLabel("Looking for it…")).component }
+        row("") {
+            status = cell(JBLabel("Looking for it…").apply { setCopyable(true) }).component
+            AgentInstaller.command(agent)?.let { command ->
+                link("Copy install command") { CopyPasteManager.getInstance().setContents(StringSelection(command)) }
+                    .applyToComponent { toolTipText = command }
+            }
+        }
         lookUp(agent, field, status)
     }
 
@@ -358,7 +366,8 @@ class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
                 configured != null && !File(expandHome(configured)).canExecute() -> "Not found at the path above."
                 configured != null -> "Uses the path above."
                 found != null -> "Installed: $found"
-                else -> "Not installed. ${agent.installHint}"
+                else -> "Not installed. ${agent.installHint}" +
+                    (AgentInstaller.command(agent)?.let { " Install… runs: $it" } ?: "")
             }
             later {
                 (field.textField as? JBTextField)?.emptyText?.text = found ?: "Not found"

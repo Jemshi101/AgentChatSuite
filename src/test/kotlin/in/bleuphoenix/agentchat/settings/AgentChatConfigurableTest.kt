@@ -42,7 +42,7 @@ class AgentChatConfigurableTest : BasePlatformTestCase() {
             }
             assertTrue("${pathHints()} has $expected", pathHints().containsAll(expected))
 
-            val labels = UIUtil.findComponentsOfType(component, JLabel::class.java).map { it.text }
+            val labels = UIUtil.findComponentsOfType(component, JLabel::class.java).mapNotNull { it.text }
             assertTrue(labels.toString(), labels.any { it.contains("Focus Agent Chat") })
         } finally {
             configurable.disposeUIResources()

@@ -31,6 +31,7 @@ import `in`.bleuphoenix.agentchat.backends.AgentBackends
 import `in`.bleuphoenix.agentchat.backends.AgentInstaller
 import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.TestCommands
+import `in`.bleuphoenix.agentchat.cli.PowerShellReadOnly
 import `in`.bleuphoenix.agentchat.edit.InlineEditRunner
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
@@ -234,7 +235,7 @@ class ChatPanel(
         KeymapBridge.install(component, this)
         state.review = reviews.state
         state.agents = AgentBackends.ALL.map { it.id to it.displayName }
-        state.installable = AgentBackends.ALL.filter { AgentInstaller.command(it) != null }.map { it.id }.toSet()
+        state.installCommands = AgentBackends.ALL.mapNotNull { agent -> AgentInstaller.command(agent)?.let { agent.id to it } }.toMap()
         // No agent chosen yet (a first chat): use the first one installed, so the chat works with what the user has.
         val chosen = agentId != null || System.getProperty(DEV_AGENT) != null || AgentChatSettings.options.agent != null
         recheckAgents(pickInstalled = !chosen)
@@ -1160,7 +1161,10 @@ class ChatPanel(
         val input = event.input ?: return false
         fun field(name: String) = input.get(name)?.takeIf { it.isJsonPrimitive }?.asString
         val what = when (tool) {
-            "Bash" -> field("command")?.takeIf { ReadOnlyCommands.isReadOnlyInside(it, File(workDir)) }
+            // Agents on Windows run PowerShell through the same tool (Antigravity's `Get-ChildItem … | …`).
+            "Bash", "PowerShell" -> field("command")?.takeIf {
+                ReadOnlyCommands.isReadOnlyInside(it, File(workDir)) || PowerShellReadOnly.isReadOnlyInside(it, File(workDir))
+            }
             // Claude's file tools ask for files outside the project, e.g. a design it unzipped into /tmp.
             in READ_TOOLS -> {
                 val paths = listOfNotNull(field("file_path"), field("notebook_path"), field("path"), field("pattern")?.takeIf { tool == "Glob" && isAbsolutePattern(it) })
