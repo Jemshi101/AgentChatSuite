@@ -28,7 +28,7 @@ object InlineEditRunner {
         model: String?,
         indicator: ProgressIndicator,
         failure: String = EDIT_FAILED,
-        agent: AgentBackend = AgentBackends.byId(AgentChatSettings.options.agent),
+        agent: AgentBackend = AgentBackends.forNewChats(),
     ): String {
         val oneShot = agent.oneShot
         val commandLine = oneShot.commandLine(workDir, prompt, model.takeIf { agent === ClaudeBackend })

@@ -98,13 +98,37 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
         assertTrue(panel.state.items.filterIsInstance<NoticeItem>().any { it.text.startsWith("Cursor can't go back") })
     }
 
-    fun `test an agent that isn't installed can't be picked, and says how to install it`() {
+    fun `test an agent that isn't installed can be picked, and the chat offers to install it`() {
         dispatchFor(500) // the installed check runs once when the chat opens
         panel.state.notInstalled = setOf("antigravity")
         panel.selectAgent("antigravity")
-        assertEquals("claude", panel.state.agent)
-        val notice = panel.state.items.filterIsInstance<NoticeItem>().single().text
-        assertTrue(notice, notice.startsWith("Antigravity isn't installed. Install the Antigravity CLI"))
+        assertEquals("antigravity", panel.state.agent)
+        assertTrue(panel.state.installHint.orEmpty(), panel.state.installHint.orEmpty().startsWith("Install the Antigravity CLI"))
+        assertTrue("the plugin can run its installer here", "antigravity" in panel.state.installable)
+        assertTrue("no notice: the welcome screen's card says it", panel.state.items.none { it is NoticeItem })
+    }
+
+    fun `test a test or analysis command is allowed without asking, other commands ask`() {
+        File(project.basePath!!, "gradlew").writeText("#!/bin/sh\n")
+        type("ASKBASH ./gradlew :app:testDebugUnitTest --tests '*Login*'")
+        waitFor { !panel.state.busy && panel.state.items.any { it is AssistantTextItem } }
+        assertTrue("not asked", panel.state.items.none { it is PermissionItem })
+    }
+
+    fun `test the plugin's Always allow, for a request that has none, allows the command from then on`() {
+        AllowRules.getInstance(project).loadState(AllowRules.RulesState())
+        type("ASKBASH make deploy-docs")
+        waitFor { panel.state.items.any { it is PermissionItem } }
+        val asked = panel.state.items.filterIsInstance<PermissionItem>().single()
+        val always = asked.alwaysOptions.single()
+        assertEquals("Always allow make", always.label)
+        panel.answer(asked, true, always)
+        waitFor { !panel.state.busy }
+        assertEquals(listOf("Bash(make)"), AllowRules.getInstance(project).rules)
+
+        type("ASKBASH make deploy-site")
+        waitFor { !panel.state.busy && panel.state.items.filterIsInstance<AssistantTextItem>().size >= 2 }
+        assertEquals("not asked again", 1, panel.state.items.count { it is PermissionItem })
     }
 
     fun `test Send now reaches Claude within the running task`() {

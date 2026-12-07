@@ -463,4 +463,14 @@ class ChatEventReducerTest {
         assertFalse(ContextUsage(99_000, 200_000).isLong)
         assertTrue(ContextUsage(250_000, null).isLong)
     }
+
+    @Test
+    fun `tool cards show paths in the project relative to it, but commands as written`() {
+        val project = "/Users/me/app"
+        assertEquals("src/Main.kt", ChatEventReducer.projectRelative("Edit", "/Users/me/app/src/Main.kt", project))
+        assertEquals("File src/Main.kt", ChatEventReducer.projectRelative("Edit", "File /Users/me/app/src/Main.kt", project))
+        assertEquals("/Users/me/other/Main.kt", ChatEventReducer.projectRelative("Read", "/Users/me/other/Main.kt", project))
+        assertEquals("cd /Users/me/app/sub && ls", ChatEventReducer.projectRelative("Bash", "cd /Users/me/app/sub && ls", project))
+        assertEquals("src/Main.kt", ChatEventReducer.projectRelative("Read", "/Users/me/app/src/Main.kt", "$project/"))
+    }
 }

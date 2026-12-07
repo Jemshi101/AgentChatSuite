@@ -47,7 +47,7 @@ class RulesAndMemoryConfigurable internal constructor(private val project: Proje
     private val home = System.getProperty("user.home")
 
     /** The agent whose rules are shown: the one new chats use, at first. Null layout: Claude Code's own. */
-    private var agent: AgentBackend = AgentBackends.byId(AgentChatSettings.options.agent)
+    private var agent: AgentBackend = AgentBackends.forNewChats()
     private val layout: RuleLayout? get() = agent.ruleLayout
     private val note = JBLabel()
 

@@ -104,6 +104,7 @@
         <notificationGroup id="Agent Chat: Needs You" displayType="STICKY_BALLOON"/>
         <actionPromoter implementation="in.bleuphoenix.agentchat.review.ChangeNavigationPromoter"/>
         <notificationGroup id="Agent Chat: Finished" displayType="BALLOON"/>
+        <notificationGroup id="Agent Chat: Install" displayType="BALLOON"/>
         <toolWindow id="Agent Chat"
                     anchor="right"
                     icon="/icons/agentChat.svg"

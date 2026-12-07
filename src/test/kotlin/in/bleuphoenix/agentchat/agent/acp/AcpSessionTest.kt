@@ -29,7 +29,7 @@ class AcpSessionTest : BasePlatformTestCase() {
     private class FakeProfile(private val launcher: String, private val forks: Boolean = false) : AcpProfile("fake", "Fake") {
         override val clientCapabilities = if (forks) CodexProfile.clientCapabilities else null
         override val forksAtMessages = forks
-        override fun executable() = launcher
+        override fun findExecutable() = launcher
         override val arguments = emptyList<String>()
         override val installHint = "Install it."
         override val signInHint = "Sign in."

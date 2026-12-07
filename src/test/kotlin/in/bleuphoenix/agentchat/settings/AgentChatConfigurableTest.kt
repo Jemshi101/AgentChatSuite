@@ -5,9 +5,10 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import javax.swing.JLabel
 import com.intellij.util.ui.UIUtil
 import com.intellij.ui.components.JBTextField
-import `in`.bleuphoenix.agentchat.cli.ClaudeCli
+import com.intellij.testFramework.PlatformTestUtil
+import `in`.bleuphoenix.agentchat.backends.AgentBackends
 
-/** The settings page builds headless, shows the shortcuts, and saves a model typed into the model box. */
+/** The settings page builds headless, shows each agent's CLI and the shortcuts, and saves a model typed into the model box. */
 class AgentChatConfigurableTest : BasePlatformTestCase() {
 
     fun `test a typed model is saved and Default clears it`() {
@@ -31,10 +32,15 @@ class AgentChatConfigurableTest : BasePlatformTestCase() {
             configurable.apply()
             assertNull(AgentChatSettings.options.model)
 
-            // The empty path box shows the claude that would be used (or where this OS's installer puts it).
-            val pathHint = UIUtil.findComponentsOfType(component, JBTextField::class.java).map { it.emptyText.text }
-            val expected = ClaudeCli.findExecutable(null) ?: ClaudeCli.defaultLocations().first()
-            assertTrue(pathHint.toString(), expected in pathHint)
+            // Each agent's empty path box shows the CLI that would be used, once it's been looked for.
+            val expected = AgentBackends.ALL.map { it.findExecutable() ?: "Not found" }
+            fun pathHints() = UIUtil.findComponentsOfType(component, JBTextField::class.java).map { it.emptyText.text }
+            val deadline = System.currentTimeMillis() + 10_000
+            while (!pathHints().containsAll(expected) && System.currentTimeMillis() < deadline) {
+                PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
+                Thread.sleep(20)
+            }
+            assertTrue("${pathHints()} has $expected", pathHints().containsAll(expected))
 
             val labels = UIUtil.findComponentsOfType(component, JLabel::class.java).map { it.text }
             assertTrue(labels.toString(), labels.any { it.contains("Focus Agent Chat") })

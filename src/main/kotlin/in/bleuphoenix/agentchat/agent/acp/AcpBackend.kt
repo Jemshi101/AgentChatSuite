@@ -8,8 +8,10 @@ class AcpBackend(val profile: AcpProfile) : AgentBackend {
     override val id get() = profile.id
     override val displayName get() = profile.displayName
 
-    override fun isInstalled() = profile.executable() != null
+    override fun executable() = profile.executable()
+    override fun findExecutable() = profile.findExecutable()
     override val installHint get() = profile.installHint
+    override val installCommand get() = profile.installCommand
 
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = AcpSession(profile, workDir, listener)
 

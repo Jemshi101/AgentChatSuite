@@ -2,6 +2,8 @@ package `in`.bleuphoenix.agentchat.agent.acp
 
 import com.google.gson.JsonObject
 import `in`.bleuphoenix.agentchat.agent.AgentEvent
+import `in`.bleuphoenix.agentchat.agent.AgentPaths
+import `in`.bleuphoenix.agentchat.agent.InstallCommand
 import `in`.bleuphoenix.agentchat.agent.AgentSignIn
 import `in`.bleuphoenix.agentchat.agent.AntigravityOneShot
 import `in`.bleuphoenix.agentchat.agent.CliLogin
@@ -24,8 +26,21 @@ import java.io.File
  */
 abstract class AcpProfile(val id: String, val displayName: String) {
 
-    /** The agent's executable, or null when it isn't installed. */
-    abstract fun executable(): String?
+    /**
+     * The agent's executable: the path set in Settings (only that one, when set, as for Claude Code), else
+     * [findExecutable]; null when it isn't installed.
+     */
+    fun executable(): String? {
+        val configured = AgentPaths.configured(id)?.trim()
+        if (!configured.isNullOrEmpty()) return configured.replaceFirst("~", System.getProperty("user.home")).takeIf { File(it).canExecute() }
+        return findExecutable()
+    }
+
+    /** Where the agent's executable usually is, whatever path Settings has. */
+    abstract fun findExecutable(): String?
+
+    /** The command that installs it, which the plugin can run for the user. */
+    open val installCommand: InstallCommand? = null
 
     /** Arguments that start its ACP server. */
     abstract val arguments: List<String>
@@ -98,9 +113,10 @@ abstract class AcpProfile(val id: String, val displayName: String) {
 
 /** Cursor's `agent acp`. Writes files and runs commands itself; asks only for what its allowlist doesn't allow. */
 object CursorProfile : AcpProfile("cursor", "Cursor") {
-    override fun executable() = firstExecutable("~/.local/bin/agent", "~/.local/bin/cursor-agent", onPath = listOf("agent", "cursor-agent"))
+    override fun findExecutable() = firstExecutable("~/.local/bin/agent", "~/.local/bin/cursor-agent", onPath = listOf("agent", "cursor-agent"))
     override val arguments = listOf("acp")
     override val installHint = "Install the Cursor CLI (curl https://cursor.com/install -fsS | bash)."
+    override val installCommand = InstallCommand(posix = "curl https://cursor.com/install -fsS | bash", windows = null)
     override val signInHint = "Run `agent login` in a terminal to sign in to Cursor."
 
     /** `agent login` opens the browser and finishes once signed in there; `agent status` names the account. */
@@ -155,11 +171,12 @@ object CursorProfile : AcpProfile("cursor", "Cursor") {
  * agent, and is often first on the PATH, so the CLI's install location is checked first and the editor's skipped.
  */
 object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
-    override fun executable() = firstExecutable("~/.local/bin/agy")
+    override fun findExecutable() = firstExecutable("~/.local/bin/agy")
         ?: Executables.findInPath("agy")?.takeUnless { it.contains(".antigravity") }
 
     override val arguments = listOf("acp")
     override val installHint = "Install the Antigravity CLI (curl -fsSL https://antigravity.google/cli/install.sh | bash)."
+    override val installCommand = InstallCommand(posix = "curl -fsSL https://antigravity.google/cli/install.sh | bash", windows = null)
     override val signInHint = "Run `~/.local/bin/agy acp --login` in a terminal to sign in to Antigravity."
 
     /** `agy acp --login` prints a Google sign-in address, reads the code the page shows, and names the account. */
@@ -208,9 +225,10 @@ object AntigravityProfile : AcpProfile("antigravity", "Antigravity") {
  * isn't offered in the agent picker yet (`./gradlew runIde -Pagent=copilot` tries it).
  */
 object CopilotProfile : AcpProfile("copilot", "GitHub Copilot") {
-    override fun executable() = firstExecutable("/opt/homebrew/bin/copilot", "/usr/local/bin/copilot", onPath = listOf("copilot"))
+    override fun findExecutable() = firstExecutable("/opt/homebrew/bin/copilot", "/usr/local/bin/copilot", onPath = listOf("copilot"))
     override val arguments = listOf("--acp")
     override val installHint = "Install the GitHub Copilot CLI (npm install -g @github/copilot)."
+    override val installCommand = "npm install -g @github/copilot".let { InstallCommand(it, it, needsNpm = true) }
     override val signInHint = "Run `copilot login` in a terminal to sign in to GitHub Copilot."
 
     /** `copilot login` signs in in the browser and catches the result itself, as Cursor's does: no code to paste. */
@@ -269,8 +287,11 @@ object CopilotProfile : AcpProfile("copilot", "GitHub Copilot") {
  * adapter also offers forking and titling sessions, not used yet.
  */
 object CodexProfile : AcpProfile("codex", "OpenAI Codex") {
-    override fun executable() =
+    override fun findExecutable() =
         firstExecutable("/opt/homebrew/bin/codex-acp", "/usr/local/bin/codex-acp", onPath = listOf("codex-acp"))
+
+    override val installCommand =
+        "npm install -g @openai/codex @agentclientprotocol/codex-acp".let { InstallCommand(it, it, needsNpm = true) }
 
     /** The codex CLI itself, for signing in, MCP servers and print mode. */
     fun codex() = firstExecutable("/opt/homebrew/bin/codex", "/usr/local/bin/codex", onPath = listOf("codex"))

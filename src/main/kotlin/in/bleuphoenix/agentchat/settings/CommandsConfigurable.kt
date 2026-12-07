@@ -43,7 +43,7 @@ class CommandsConfigurable internal constructor(private val project: Project, pr
     private val workDir: String? = project.basePath
 
     /** The agent whose commands are shown: the one new chats use, at first. */
-    private var agent: AgentBackend = AgentBackends.byId(AgentChatSettings.options.agent)
+    private var agent: AgentBackend = AgentBackends.forNewChats()
     private val folders: CommandFolders? get() = agent.commandFolders
     private val userDir: File get() = if (agent === ClaudeBackend) claudeUserDir else folders?.userDir?.invoke() ?: claudeUserDir
     private val projectSubdir: String get() = folders?.projectSubdir ?: CustomCommands.CLAUDE_PROJECT_DIR

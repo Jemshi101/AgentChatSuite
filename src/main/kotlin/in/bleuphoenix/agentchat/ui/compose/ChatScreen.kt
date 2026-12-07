@@ -203,16 +203,10 @@ private fun EmptyState(state: ChatState, actions: ChatActions) {
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(max = 320.dp),
         )
-        state.installHint?.let { hint ->
-            // The chat's agent can't start: say how to install it (another can be picked in the message box).
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "${state.agents.firstOrNull { it.first == state.agent }?.second ?: "This agent"} isn't installed. $hint",
-                style = smallStyle(),
-                color = colors.error,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.widthIn(max = 360.dp),
-            )
+        if (state.installHint != null) {
+            // The chat's agent can't start: offer to install it (another can be picked in the message box).
+            Spacer(Modifier.height(16.dp))
+            InstallCard(state, actions)
         }
         Spacer(Modifier.height(18.dp))
         FlowRow(

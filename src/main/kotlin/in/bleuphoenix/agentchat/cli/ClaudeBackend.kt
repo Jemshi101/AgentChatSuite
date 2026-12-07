@@ -5,6 +5,7 @@ import `in`.bleuphoenix.agentchat.agent.AgentBackend
 import `in`.bleuphoenix.agentchat.agent.AgentSession
 import `in`.bleuphoenix.agentchat.agent.AgentSignIn
 import `in`.bleuphoenix.agentchat.agent.CommandFolders
+import `in`.bleuphoenix.agentchat.agent.InstallCommand
 import `in`.bleuphoenix.agentchat.agent.McpStore
 import `in`.bleuphoenix.agentchat.agent.OneShot
 import `in`.bleuphoenix.agentchat.agent.RuleLayout
@@ -17,8 +18,13 @@ object ClaudeBackend : AgentBackend {
     override val id = "claude"
     override val displayName = "Claude Code"
 
-    override fun isInstalled() = ClaudeCli.findExecutable() != null
+    override fun executable() = ClaudeCli.findExecutable()
+    override fun findExecutable() = ClaudeCli.findExecutable(null)
     override val installHint = "Install Claude Code (claude.com/claude-code), or set its path in Settings → Tools → Agent Chat Suite."
+    override val installCommand = InstallCommand(
+        posix = "curl -fsSL https://claude.ai/install.sh | bash",
+        windows = "irm https://claude.ai/install.ps1 | iex",
+    )
 
     override fun newSession(workDir: String, listener: AgentSession.Listener): AgentSession = ClaudeSession(workDir, listener)
 

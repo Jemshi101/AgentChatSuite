@@ -103,6 +103,12 @@ interface ChatActions {
     /** Switches a chat that hasn't started to agent [id] (an `AgentBackend` id); new chats start with it too. */
     fun selectAgent(id: String) {}
 
+    /** Installs agent [id]'s CLI, after asking (see AgentInstaller). */
+    fun installAgent(id: String) {}
+
+    /** Looks again for the agents' CLIs, e.g. after installing one in a terminal. */
+    fun recheckAgents() {}
+
     /** Switches the chat's model ([value] as `--model` takes it); new chats start with it too. */
     fun selectModel(value: String)
 

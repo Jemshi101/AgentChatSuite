@@ -28,7 +28,9 @@ import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import `in`.bleuphoenix.agentchat.agent.SessionInfo
 import `in`.bleuphoenix.agentchat.agent.SlashCommand
 import `in`.bleuphoenix.agentchat.backends.AgentBackends
+import `in`.bleuphoenix.agentchat.backends.AgentInstaller
 import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
+import `in`.bleuphoenix.agentchat.cli.TestCommands
 import `in`.bleuphoenix.agentchat.edit.InlineEditRunner
 import com.intellij.openapi.progress.EmptyProgressIndicator
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
@@ -119,6 +121,7 @@ class ChatPanel(
     private var customTitle: String? = null
 
     private val titles = ChatTitles.getInstance(project)
+    private val allowRules = AllowRules.getInstance(project)
 
     /** The chat's first message, until the chat has a proper name ([named]); see [nameChat]. */
     private var firstMessage: String? = null
@@ -161,6 +164,7 @@ class ChatPanel(
         onCommands = { CliCatalog.updateCommands(workDir, it) },
         onTaskCompleted = ::tickPlanTodo,
         onAlert = { notifier.alert(it) },
+        projectDir = workDir,
     )
 
     private val notifier = ChatNotifier(
@@ -193,8 +197,9 @@ class ChatPanel(
                 if (session !== created) return@onEdt
                 events.forEach { event ->
                     if (event is AgentEvent.TitleReported) agentTitle(event.title)
-                    val answered = event is AgentEvent.PermissionRequested && (approveReadOnly(event) || declineInAskMode(event))
-                    if (!answered) reducer.apply(event)
+                    val answered = event is AgentEvent.PermissionRequested &&
+                        (approveReadOnly(event) || declineInAskMode(event) || approveTestsAndRules(event))
+                    if (!answered) reducer.apply(if (event is AgentEvent.PermissionRequested) withAlwaysAllow(event) else event)
                 }
             }
 
@@ -229,13 +234,10 @@ class ChatPanel(
         KeymapBridge.install(component, this)
         state.review = reviews.state
         state.agents = AgentBackends.ALL.map { it.id to it.displayName }
-        background {
-            val missing = AgentBackends.ALL.filterNot { it.isInstalled() }.map { it.id }.toSet()
-            onEdt {
-                state.notInstalled = missing
-                state.installHint = backend.installHint.takeIf { backend.id in missing }
-            }
-        }
+        state.installable = AgentBackends.ALL.filter { AgentInstaller.command(it) != null }.map { it.id }.toSet()
+        // No agent chosen yet (a first chat): use the first one installed, so the chat works with what the user has.
+        val chosen = agentId != null || System.getProperty(DEV_AGENT) != null || AgentChatSettings.options.agent != null
+        recheckAgents(pickInstalled = !chosen)
 
         // Start in the configured mode; the session isn't running yet, so this only sets its launch flag.
         val defaultMode = PermissionMode.fromCli(
@@ -634,25 +636,66 @@ class ChatPanel(
         if (isClaude) loadCatalog()
     }
 
-    /** Switches a chat that hasn't started to another agent; the choice sticks for new chats, like the model's. */
+    /**
+     * Switches a chat that hasn't started to another agent; the choice sticks for new chats, like the model's. An agent
+     * that isn't installed can be picked too: the chat then offers to install it.
+     */
     override fun selectAgent(id: String) {
         val next = AgentBackends.byId(id)
         if (next === backend) return
-        if (next.id in state.notInstalled) {
-            reducer.addNotice("${next.displayName} isn't installed. ${next.installHint}", isError = false)
-            return
-        }
-        if (state.items.isNotEmpty() || state.busy || session.sessionId != null) {
+        if (!canSwitchAgent()) {
             reducer.addNotice("A chat keeps its agent once it has started. Open a new chat to use ${next.displayName}.", isError = false)
             return
         }
+        switchAgent(next)
+        AgentChatSettings.options.agent = next.id
+    }
+
+    private fun canSwitchAgent() = state.items.isEmpty() && !state.busy && session.sessionId == null
+
+    /**
+     * Looks for every agent's CLI again; with [pickInstalled], a chat whose agent isn't installed switches to the
+     * first one that is (a first chat, when the user hasn't chosen one).
+     */
+    private fun recheckAgents(pickInstalled: Boolean) = background {
+        val missing = AgentBackends.ALL.filterNot { it.isInstalled() }.map { it.id }.toSet()
+        onEdt {
+            state.notInstalled = missing
+            val installed = AgentBackends.ALL.firstOrNull { it.id !in missing }
+            if (pickInstalled && backend.id in missing && installed != null && canSwitchAgent()) {
+                LOG.info("${backend.displayName} isn't installed; the chat uses ${installed.displayName}")
+                switchAgent(installed)
+            } else {
+                state.installHint = backend.installHint.takeIf { backend.id in missing }
+            }
+        }
+    }
+
+    override fun recheckAgents() = recheckAgents(pickInstalled = false)
+
+    override fun installAgent(id: String) {
+        val agent = AgentBackends.byId(id)
+        // A dialog can't open inside a Compose click handler.
+        ApplicationManager.getApplication().invokeLater({
+            if (disposed) return@invokeLater
+            state.installing = agent.id
+            AgentInstaller.install(project, agent) { installed ->
+                if (disposed) return@install
+                state.installing = null
+                recheckAgents(pickInstalled = false)
+                if (installed && agent.id != backend.id && canSwitchAgent()) selectAgent(agent.id)
+            }
+        }, ModalityState.nonModal(), project.disposed)
+    }
+
+    /** Switches this chat, which hasn't started, to [next]. */
+    private fun switchAgent(next: AgentBackend) {
         val old = session
         backend = next
         session = newSession()
         Disposer.register(this, session)
         session.setMode(state.mode)
         toCli { Disposer.dispose(old) }
-        AgentChatSettings.options.agent = next.id
         showAgent()
         loadRecentChats()
         LOG.info("Chat switched to ${next.displayName}")
@@ -1130,6 +1173,31 @@ class ChatPanel(
         return true
     }
 
+    /**
+     * Allows, without asking, a test or code analysis command (Settings: Run tests and code analysis without asking)
+     * or a request an "Always allow" given here covers ([AllowRules]). Returns whether it did.
+     */
+    private fun approveTestsAndRules(event: AgentEvent.PermissionRequested): Boolean {
+        val input = event.input
+        val command = input?.get("command")?.takeIf { it.isJsonPrimitive }?.asString
+        val why = when {
+            event.toolName == "Bash" && command != null && AgentChatSettings.options.autoApproveTests &&
+                TestCommands.isTestOrAnalysis(command, File(workDir)) -> "Tests or analysis"
+            allowRules.allows(event.toolName, input) -> "Always allowed"
+            else -> return false
+        }
+        LOG.info("$why, allowed: ${event.toolName} ${event.detail.lineSequence().first().take(200)}")
+        toCli { session.answerPermission(event.requestId, true, input) }
+        return true
+    }
+
+    /** A request whose agent offers no "Always allow" (Antigravity) gets the plugin's own, when there's a safe rule. */
+    private fun withAlwaysAllow(event: AgentEvent.PermissionRequested): AgentEvent.PermissionRequested {
+        if (event.alwaysOptions.isNotEmpty()) return event
+        val option = AllowRules.optionFor(event.toolName, event.input) ?: return event
+        return event.copy(alwaysOptions = listOf(option))
+    }
+
     private fun isAbsolutePattern(pattern: String) =
         pattern.startsWith("/") || pattern.startsWith("~") || pattern.startsWith("\\") || (pattern.length > 1 && pattern[1] == ':') ||
             pattern.split('/', '\\').any { it == ".." }
@@ -1169,7 +1237,10 @@ class ChatPanel(
         if (item.outcome != null) return
         notifier.clear()
         reducer.answered(item, allowed, always)
-        val updatedPermissions = always?.let { JsonArray().apply { add(it.suggestion) } }
+        // The plugin's own "Always allow" (AllowRules) is kept here; the agent only hears "allow".
+        val pluginRule = always?.suggestion?.get(AllowRules.RULE_KEY)?.takeIf { it.isJsonPrimitive }?.asString
+        if (allowed && pluginRule != null) allowRules.add(pluginRule)
+        val updatedPermissions = always?.takeIf { pluginRule == null }?.let { JsonArray().apply { add(it.suggestion) } }
         toCli { session.answerPermission(item.requestId, allowed, item.input, updatedPermissions) }
     }
 

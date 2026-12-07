@@ -43,7 +43,7 @@ class McpServersConfigurable(private val project: Project) : Configurable {
     private var checking = false
 
     /** The agent whose servers are shown: the one new chats use, at first. */
-    private var agent: AgentBackend = AgentBackends.byId(AgentChatSettings.options.agent)
+    private var agent: AgentBackend = AgentBackends.forNewChats()
     private val store: McpStore get() = agent.mcpStore
 
     /** A change, sign-in or sign-out is running. */

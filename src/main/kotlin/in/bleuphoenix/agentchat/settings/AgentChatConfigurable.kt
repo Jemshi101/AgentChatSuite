@@ -22,10 +22,12 @@ import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
 import com.intellij.ui.dsl.builder.panel
 import com.intellij.openapi.keymap.KeymapUtil
+import com.intellij.ui.dsl.builder.Panel
+import `in`.bleuphoenix.agentchat.agent.AgentBackend
 import `in`.bleuphoenix.agentchat.agent.PermissionMode
 import `in`.bleuphoenix.agentchat.backends.AgentBackends
+import `in`.bleuphoenix.agentchat.backends.AgentInstaller
 import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
-import `in`.bleuphoenix.agentchat.cli.ClaudeCli
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.Effort
 import `in`.bleuphoenix.agentchat.ui.ChatNotifier
@@ -41,44 +43,74 @@ import java.io.File
 class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
 
     private val options = AgentChatSettings.options
-    private lateinit var pathField: TextFieldWithBrowseButton
-    private lateinit var testResult: JBLabel
     private lateinit var whisperField: TextFieldWithBrowseButton
     private lateinit var modelBox: javax.swing.JComboBox<Whisper.Model>
     private lateinit var whisperStatus: JBLabel
 
     override fun createPanel(): DialogPanel = panel {
-        group("Claude CLI") {
-            row("Path:") {
-                pathField = textFieldWithBrowseButton(
-                    FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().withTitle("Select the claude Executable"),
-                )
-                    .bindText({ options.cliPath.orEmpty() }, { options.cliPath = it.trim().ifEmpty { null } })
-                    .align(AlignX.FILL)
-                    .comment(
-                        if (SystemInfo.isWindows) "Leave empty to find it automatically in %USERPROFILE%\\.local\\bin, npm's global folder, PATH or the Claude desktop app."
-                        else "Leave empty to find it automatically in ~/.local/bin, Homebrew or PATH.",
-                    )
-                    .component
-                // Empty, the field shows the claude that would be used, or where the installer puts it.
-                (pathField.textField as? JBTextField)?.emptyText?.text =
-                    ClaudeCli.findExecutable(null) ?: ClaudeCli.defaultLocations().first()
-            }
+        group("Agents") {
             row {
-                button("Test") { testCli() }
-                testResult = cell(JBLabel()).component
+                comment(
+                    "Agent Chat Suite runs the agent CLIs installed on this computer. Leave a path empty to find the CLI " +
+                        "automatically; Check runs it, Install runs its installer.",
+                )
             }
+            AgentBackends.ALL.forEach { agent -> agentRows(agent) }
         }
         group("New Chats") {
             row("Agent:") {
-                comboBox(AgentBackends.ALL, textListCellRenderer { it?.displayName })
-                    .bindItem({ AgentBackends.byId(options.agent) }, { options.agent = it?.id ?: ClaudeBackend.id })
+                comboBox(listOf<AgentBackend?>(null) + AgentBackends.ALL, textListCellRenderer { it?.displayName ?: "First installed agent" })
+                    .bindItem({ options.agent?.let(AgentBackends::byId) }, { options.agent = it?.id })
                     .comment(
-                        "Cursor, Antigravity and Codex are in preview: chat, permissions, review, modes, plans, history and sign-in " +
-                            "work, each with its own models; the MCP, Commands and Rules pages switch between agents. The " +
-                            "settings below are Claude Code's.",
+                        "First installed agent uses Claude Code, Cursor, Antigravity, OpenAI Codex or GitHub Copilot, in " +
+                            "that order, whichever is installed. Each chat can switch agents under its message box until it starts.",
                     )
             }
+            row("Permission mode:") {
+                comboBox(PermissionMode.CHOICES, textListCellRenderer { it?.label })
+                    .bindItem(
+                        { PermissionMode.fromCli(options.permissionMode ?: AgentChatSettings.DEFAULT_PERMISSION_MODE) },
+                        { options.permissionMode = it?.id },
+                    )
+                    .comment("Can still be changed per chat from the selector under the message box, or with Shift+Tab.")
+            }
+            row {
+                checkBox("Run read-only commands inside the project without asking")
+                    .bindSelected({ options.autoApproveReads }, { options.autoApproveReads = it })
+                    .comment(
+                        "Reading files, and commands like <code>grep</code>, <code>sed -n</code>, <code>cat</code>, " +
+                            "<code>ls</code>, <code>find</code> and <code>git log</code>, when every file they read is in the " +
+                            "project. Reading elsewhere, writing, or running other programs still asks.",
+                    )
+            }
+            row {
+                checkBox("Run tests and code analysis without asking")
+                    .bindSelected({ options.autoApproveTests }, { options.autoApproveTests = it })
+                    .comment(
+                        "Gradle test, check and lint tasks, <code>flutter test</code> and <code>analyze</code>, " +
+                            "<code>npm test</code>, <code>pytest</code>, <code>go test</code>, <code>cargo test</code> and the " +
+                            "like. Tests run the project's own code.",
+                    )
+            }
+            row {
+                checkBox("Name chats after what they're about")
+                    .bindSelected({ options.nameChats }, { options.nameChats = it })
+                    .comment(
+                        "The tab takes the agent's name for the chat. Agents that don't name chats (Claude Code, GitHub " +
+                            "Copilot) are asked for one after the first reply: a short extra request.",
+                    )
+            }
+            row {
+                checkBox("Use Cursor's commands")
+                    .bindSelected({ options.syncCursorCommands }, { options.syncCursorCommands = it })
+                    .comment(
+                        "Commands added in Cursor (<code>~/.cursor/commands</code>) are copied to Claude Code's, so they're " +
+                            "under / here and in claude, and to Antigravity's global workflows when it's installed.",
+                    )
+            }
+            row { comment("Changes apply to chats started after saving.") }
+        }
+        group("Claude Code") {
             row("Model:") {
                 // The CLI's own list once a chat has read it; any alias or full model name can be typed too.
                 val models = CliCatalog.knownModels()
@@ -102,16 +134,8 @@ class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
                     .comment(
                         "How much Claude thinks before answering: higher handles harder problems but is slower and uses " +
                             "more of your plan. Also set from the picker under the message box. Models offer the levels " +
-                            "they support.",
+                            "they support. The other agents' models and effort are picked in the chat.",
                     )
-            }
-            row("Permission mode:") {
-                comboBox(PermissionMode.CHOICES, textListCellRenderer { it?.label })
-                    .bindItem(
-                        { PermissionMode.fromCli(options.permissionMode ?: AgentChatSettings.DEFAULT_PERMISSION_MODE) },
-                        { options.permissionMode = it?.id },
-                    )
-                    .comment("Can still be changed per chat from the selector under the message box, or with Shift+Tab.")
             }
             row("Instruction files:") {
                 textField()
@@ -167,36 +191,10 @@ class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
                     .comment("The agent adds a Mermaid flowchart to each plan; the Plan tab draws it.")
             }
             row {
-                checkBox("Run read-only commands inside the project without asking")
-                    .bindSelected({ options.autoApproveReads }, { options.autoApproveReads = it })
-                    .comment(
-                        "Commands like <code>grep</code>, <code>sed -n</code>, <code>cat</code>, <code>ls</code>, " +
-                            "<code>find</code> and <code>git log</code>, when every file they read is in the project. " +
-                            "Reading elsewhere, writing, or running other programs still asks.",
-                    )
-            }
-            row {
-                checkBox("Name chats after what they're about")
-                    .bindSelected({ options.nameChats }, { options.nameChats = it })
-                    .comment(
-                        "The tab takes the agent's name for the chat. Agents that don't name chats (Claude Code, GitHub " +
-                            "Copilot) are asked for one after the first reply: a short extra request.",
-                    )
-            }
-            row {
                 checkBox("Task list")
                     .bindSelected({ options.taskList }, { options.taskList = it })
-                    .comment("Lets the agent keep a to-do list for longer tasks, shown above the message box.")
+                    .comment("Lets Claude keep a to-do list for longer tasks, shown above the message box.")
             }
-            row {
-                checkBox("Use Cursor's commands")
-                    .bindSelected({ options.syncCursorCommands }, { options.syncCursorCommands = it })
-                    .comment(
-                        "Commands added in Cursor (<code>~/.cursor/commands</code>) are copied to Claude Code's, so they're " +
-                            "under / here and in claude, and to Antigravity's global workflows when it's installed.",
-                    )
-            }
-            row { comment("Changes apply to chats started after saving.") }
         }
         group("Appearance") {
             row("Chat text size:") {
@@ -316,31 +314,89 @@ class AgentChatConfigurable : BoundConfigurable("Agent Chat Suite") {
         })
     }
 
-    /** Runs `claude --version` with the path as currently typed, so it can be checked before saving. */
-    private fun testCli() {
-        val typed = pathField.text.trim().ifEmpty { null }
-        testResult.text = "Checking…"
+    /**
+     * [agent]'s rows: its CLI's path (empty: found automatically, shown greyed in the field), Check, Install when the
+     * plugin can install it here, and what was found.
+     */
+    private fun Panel.agentRows(agent: AgentBackend) {
+        lateinit var field: TextFieldWithBrowseButton
+        lateinit var status: JBLabel
+        row("${agent.displayName}:") {
+            field = textFieldWithBrowseButton(
+                FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor().withTitle("Select the ${agent.displayName} Executable"),
+            )
+                .bindText({ savedPath(agent) }, { setPath(agent, it.trim().ifEmpty { null }) })
+                .align(AlignX.FILL)
+                .component
+            button("Check") { check(agent, field, status) }
+            if (AgentInstaller.command(agent) != null) {
+                button("Install…") { AgentInstaller.install(null, agent) { lookUp(agent, field, status) } }
+            }
+        }
+        row("") { status = cell(JBLabel("Looking for it…")).component }
+        lookUp(agent, field, status)
+    }
+
+    private fun savedPath(agent: AgentBackend): String =
+        if (agent === ClaudeBackend) options.cliPath.orEmpty() else options.agentPaths[agent.id].orEmpty()
+
+    private fun setPath(agent: AgentBackend, path: String?) {
+        if (agent === ClaudeBackend) {
+            options.cliPath = path
+        } else {
+            // A new map, so the change is saved.
+            options.agentPaths = options.agentPaths.toMutableMap().apply { if (path == null) remove(agent.id) else put(agent.id, path) }
+        }
+    }
+
+    /** Where [agent]'s CLI is found automatically, shown in the empty field, and whether it's installed. */
+    private fun lookUp(agent: AgentBackend, field: TextFieldWithBrowseButton, status: JBLabel) {
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val found = agent.findExecutable()
+            val configured = savedPath(agent).takeIf { it.isNotBlank() }
+            val text = when {
+                configured != null && !File(expandHome(configured)).canExecute() -> "Not found at the path above."
+                configured != null -> "Uses the path above."
+                found != null -> "Installed: $found"
+                else -> "Not installed. ${agent.installHint}"
+            }
+            later {
+                (field.textField as? JBTextField)?.emptyText?.text = found ?: "Not found"
+                status.text = text
+            }
+        }
+    }
+
+    /** Runs [agent]'s CLI with `--version`, at the path as typed (not saved yet) or found automatically. */
+    private fun check(agent: AgentBackend, field: TextFieldWithBrowseButton, status: JBLabel) {
+        val typed = field.text.trim().ifEmpty { null }
+        status.text = "Checking…"
         ApplicationManager.getApplication().executeOnPooledThread {
             val message = try {
-                val executable = ClaudeCli.findExecutable(typed)
+                val executable = if (typed != null) expandHome(typed).takeIf { File(it).canExecute() } else agent.findExecutable()
                 if (executable == null) {
-                    if (typed != null) "Not found or not executable: $typed" else "Couldn't find claude automatically."
+                    if (typed != null) "Not found or not executable: $typed" else "Couldn't find ${agent.displayName} automatically. ${agent.installHint}"
                 } else {
                     val output = ExecUtil.execAndGetOutput(
                         GeneralCommandLine(executable, "--version")
                             .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE),
                         TEST_TIMEOUT_MS,
                     )
-                    if (output.exitCode == 0) "Found $executable: ${output.stdout.trim()}"
-                    else "$executable exited with ${output.exitCode}: ${output.stderr.trim()}"
+                    val version = output.stdout.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+                    if (output.exitCode == 0) "Works: $executable ($version)"
+                    else "$executable exited with ${output.exitCode}: ${output.stderr.trim().take(200)}"
                 }
             } catch (e: Exception) {
                 "Failed: ${e.message}"
             }
-            // The settings dialog is modal, so the update must be allowed to run while it's open.
-            ApplicationManager.getApplication().invokeLater({ testResult.text = message }, ModalityState.any())
+            later { status.text = message }
         }
     }
+
+    private fun expandHome(path: String) = path.replaceFirst("~", System.getProperty("user.home"))
+
+    /** On the EDT while the settings dialog, which is modal, is open. */
+    private fun later(action: () -> Unit) = ApplicationManager.getApplication().invokeLater(action, ModalityState.any())
 
     private companion object {
         const val TEST_TIMEOUT_MS = 15_000

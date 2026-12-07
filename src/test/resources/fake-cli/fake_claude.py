@@ -15,6 +15,7 @@ receives in received.jsonl next to this script and answers with the CLI's shapes
 - `auth status --json`: whether it's signed in
 - "REPRO": answers with Debug mode's reproduction steps
 - "ASKEDIT": asks permission to Edit (a can_use_tool control_request), then answers with the decision it gets
+- "ASKBASH <command>": the same for running <command> with Bash
 """
 import json, os, sys, threading, time
 
@@ -177,6 +178,9 @@ for line in sys.stdin:
         reply("edited " + path)
     elif "REPRO" in text:
         reply("Two ideas; I added logging for both.\n\n<reproduction_steps>\n1. Open Set Clock.\n2. Rotate the phone.\n</reproduction_steps>")
+    elif text.startswith("ASKBASH "):
+        emit({"type": "control_request", "request_id": "perm-1", "request": {"subtype": "can_use_tool", "tool_name": "Bash",
+              "input": {"command": text[len("ASKBASH "):]}}})
     elif "ASKEDIT" in text:
         emit({"type": "control_request", "request_id": "perm-1", "request": {"subtype": "can_use_tool", "tool_name": "Edit",
               "input": {"file_path": "Main.kt", "old_string": "a", "new_string": "b"}}})

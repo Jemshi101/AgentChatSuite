@@ -25,11 +25,20 @@ class AgentChatSettings : SimplePersistentStateComponent<AgentChatSettings.Optio
     }
 
     class Options : BaseState() {
-        /** The agent new chats use (an [`in`.bleuphoenix.agentchat.agent.AgentBackend] id). */
-        var agent by string("claude")
+        /**
+         * The agent new chats use (an [`in`.bleuphoenix.agentchat.agent.AgentBackend] id); null for the first one
+         * installed, so a first chat works with whichever agent the user has.
+         */
+        var agent by string()
 
         /** Path to the `claude` executable; null means detect it. */
         var cliPath by string()
+
+        /** Paths to the other agents' executables, by agent id; a missing or blank one means detect it. */
+        var agentPaths by map<String, String>()
+
+        /** Run test and code analysis commands (Gradle test and lint tasks, flutter test, …) without asking. */
+        var autoApproveTests by property(true)
 
         /** `--model` value (alias or full name); null means the CLI default. */
         var model by string()

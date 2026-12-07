@@ -51,6 +51,10 @@ class ChatState {
     var notInstalled by mutableStateOf<Set<String>>(emptySet())
     var installHint by mutableStateOf<String?>(null)
 
+    /** Agents the plugin can install on this system (ids), and the one it's installing now, if any. */
+    var installable by mutableStateOf<Set<String>>(emptySet())
+    var installing by mutableStateOf<String?>(null)
+
     /** Files or an image are being dragged over the chat; it shows where to drop them. */
     var dropping by mutableStateOf(false)
 

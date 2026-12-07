@@ -30,6 +30,8 @@ class ChatEventReducer(
     private val onTaskCompleted: (subject: String) -> Unit = {},
     /** The agent finished its turn or needs the user; the caller may notify them (see [ChatNotifier]). */
     private val onAlert: (ChatAlert) -> Unit = {},
+    /** The project folder: tool cards show paths in it relative to it, as the project tree does. */
+    private val projectDir: String? = null,
 ) {
 
     // Until each agent has its own session class, Claude's stream-json arrives here (see [handle]).
@@ -235,7 +237,7 @@ class ChatEventReducer(
         val item = ToolItem(
             key = state.newKey(),
             name = event.name,
-            summary = event.summary,
+            summary = projectRelative(event.name, event.summary, projectDir),
             inputJson = PRETTY.toJson(event.input),
             input = event.input,
             filePath = event.filePath,
@@ -430,8 +432,21 @@ class ChatEventReducer(
         event.contextWindow?.let { state.context = ContextUsage(state.context?.used ?: 0, it) }
     }
 
-    private companion object {
+    internal companion object {
         val PRETTY = GsonBuilder().setPrettyPrinting().create()
+
+        /** Commands are shown as the agent wrote them; a `cd` into the project means something there. */
+        private val COMMAND_TOOLS = setOf("Bash", "PowerShell")
+
+        /**
+         * A tool card's [summary] with paths in [projectDir] shown relative to it (`src/Main.kt`, not the whole path
+         * the agent sent): Claude's file tools and Antigravity's titles name files by their full path.
+         */
+        fun projectRelative(tool: String, summary: String, projectDir: String?): String {
+            if (projectDir.isNullOrEmpty() || tool in COMMAND_TOOLS) return summary
+            val base = projectDir.trimEnd('/', '\\')
+            return listOf("$base/", "$base\\").fold(summary) { text, prefix -> text.replace(prefix, "") }
+        }
 
         /** The plan's first heading, or its first line. */
         fun planTitle(plan: String): String {
