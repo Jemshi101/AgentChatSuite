@@ -8,8 +8,9 @@ import java.io.File
  *
  * Every command must be a cmdlet that only lists, reads, filters or prints; every method a string method (`Replace`,
  * `Trim`…); every path a reading cmdlet gets must be in the project ([ReadOnlyCommands.isReadableInside]), also through
- * a variable set earlier in the script. Code in `"$(…)"` is checked the same way. Redirection, `&`, `.` sourcing,
- * `[Type]::` calls, hashtables, other methods and other cmdlets mean it asks.
+ * a variable set earlier in the script. Code in `"$(…)"` is checked the same way. `Set-Location` may only move within the
+ * project. Programs (`git status`, `flutter --version`) are judged as [ReadOnlyCommands] judges them in a shell.
+ * Redirection, `&`, `.` sourcing, `[Type]::` calls, hashtables, other methods and other cmdlets mean it asks.
  */
 object PowerShellReadOnly {
 
@@ -194,11 +195,14 @@ object PowerShellReadOnly {
             var commandPosition = true
             var cmdlet: String? = null
             var pathNext = false
+            // Set-Location without a path goes home (or back, with `-`): only a path in the project is allowed.
+            var needsPath = false
             var index = 0
             while (index < tokens.size) {
                 val token = tokens[index]
                 when (token) {
                     is Op -> {
+                        if (needsPath) refuse()
                         pathNext = false
                         when (token.text) {
                             "|", ";", "{", "(", "&&", "||", "," -> { commandPosition = token.text != ","; if (token.text != ",") cmdlet = null }
@@ -208,7 +212,7 @@ object PowerShellReadOnly {
                     }
                     is Str -> {
                         token.code.forEach(::check)
-                        if (pathNext || cmdlet in READS_POSITIONAL_PATH) pathOk(token)
+                        if (pathNext || cmdlet in READS_POSITIONAL_PATH) { pathOk(token); needsPath = false }
                         pathNext = false
                         commandPosition = false
                     }
@@ -220,7 +224,7 @@ object PowerShellReadOnly {
                             commandPosition = true
                             continue
                         }
-                        if ((pathNext || cmdlet in READS_POSITIONAL_PATH) && token.name !in inside) refuse()
+                        if (pathNext || cmdlet in READS_POSITIONAL_PATH) { if (token.name !in inside) refuse(); needsPath = false }
                         pathNext = false
                         commandPosition = false
                     }
@@ -228,20 +232,66 @@ object PowerShellReadOnly {
                     is Word -> {
                         val word = token.text.lowercase()
                         when {
+                            commandPosition && word !in CMDLETS && word !in KEYWORDS && word.toDoubleOrNull() == null -> {
+                                index = program(tokens, index)
+                                commandPosition = false
+                                cmdlet = null
+                                continue
+                            }
                             commandPosition -> {
-                                if (word !in CMDLETS && word !in KEYWORDS && word.toDoubleOrNull() == null) refuse()
                                 cmdlet = word.takeIf { it in CMDLETS }
+                                needsPath = word in LOCATION_CMDLETS
                                 commandPosition = word in KEYWORDS
                             }
+                            cmdlet in LOCATION_CMDLETS && (word == "-" || word == "+") -> refuse()
                             word.startsWith("-") -> pathNext = word.removeSuffix(":") in PATH_PARAMETERS
                             // Any other cmdlet named as a word is refused too, wherever it is.
                             Regex("[a-z]+-[a-z]+").matches(word) && word !in CMDLETS -> refuse()
-                            pathNext || cmdlet in READS_POSITIONAL_PATH -> { if (!inside(token.text)) refuse(); pathNext = false }
+                            pathNext || cmdlet in READS_POSITIONAL_PATH -> {
+                                if (!inside(token.text)) refuse()
+                                pathNext = false
+                                needsPath = false
+                            }
                         }
                     }
                 }
                 index++
             }
+            if (needsPath) refuse()
+        }
+
+        /**
+         * A program run from the script (`git status --short`), up to the end of its command: judged by
+         * [ReadOnlyCommands] with the same arguments, which must be plain text. Returns the index after it.
+         */
+        private fun program(tokens: List<Token>, start: Int): Int {
+            // Text piped into a program could be code it runs (`… | python3 -`).
+            if (tokens.getOrNull(start - 1) == Op("|")) refuse()
+            val name = (tokens[start] as Word).text.lowercase().removeSuffix(".exe")
+            if (!Regex("[a-z][a-z0-9_.-]*").matches(name)) refuse()
+            val args = mutableListOf<String>()
+            var glue = false
+            var index = start + 1
+            while (index < tokens.size) {
+                val token = tokens[index]
+                val text = when (token) {
+                    is Op -> when (token.text) {
+                        ";", "|", "&&", "||", "}", ")" -> break
+                        // --format=%H: the lexer splits at `=`.
+                        "=" -> { if (args.isEmpty()) refuse(); args[args.lastIndex] += "="; glue = true; index++; continue }
+                        else -> refuse()
+                    }
+                    is Word -> token.text.also { if (it == "--%") refuse() }
+                    is Str -> token.value.also { if (token.code.isNotEmpty() || token.variables.isNotEmpty()) refuse() }
+                    else -> refuse()
+                }
+                if (glue) args[args.lastIndex] += text else args += text
+                glue = false
+                index++
+            }
+            val command = (listOf(name) + args.map { "'" + it.replace("'", "'\\''") + "'" }).joinToString(" ")
+            if (!ReadOnlyCommands.isReadOnlyInside(command, root)) refuse()
+            return index
         }
 
         /** `$name = …`: checked as code; [name] is in the project when what it's set to is. */
@@ -283,8 +333,12 @@ object PowerShellReadOnly {
         "select-string", "sls", "format-table", "ft", "format-list", "fl", "format-wide", "fw", "out-string",
         "out-host", "write-host", "write-output", "echo", "group-object", "group", "get-itemproperty", "gp",
         "get-filehash", "compare-object", "get-unique", "gu", "convertto-json", "convertfrom-json", "get-date",
-        "get-command", "gcm", "get-help",
+        "get-command", "gcm", "get-help", "set-location", "sl", "cd", "chdir", "push-location", "pushd",
+        "pop-location", "popd",
     )
+
+    /** Cmdlets that move the script's location: only within the project, so later relative paths stay in it. */
+    private val LOCATION_CMDLETS = setOf("set-location", "sl", "cd", "chdir", "push-location", "pushd")
 
     private val KEYWORDS = setOf("foreach", "if", "else", "elseif", "in")
 
@@ -295,7 +349,7 @@ object PowerShellReadOnly {
     private val READS_POSITIONAL_PATH = setOf(
         "get-childitem", "gci", "ls", "dir", "get-content", "gc", "cat", "type", "get-item", "gi", "test-path",
         "resolve-path", "rvpa", "get-itemproperty", "gp", "get-filehash",
-    )
+    ) + LOCATION_CMDLETS
 
     /** String methods: they only compute text. */
     private val STRING_METHODS = setOf(

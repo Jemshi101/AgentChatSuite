@@ -44,6 +44,38 @@ class PowerShellReadOnlyTest {
     }
 
     @Test
+    fun `moving into the project and read-only programs are allowed`() {
+        listOf(
+            "Set-Location \"${project.path}\"; git status --short; flutter --version",
+            "cd OrchidKart; git log --oneline -5",
+            "Set-Location -Path OrchidKart\\lib; Get-ChildItem",
+            "git diff --stat; git log --format=%H -3",
+            "git --version",
+            "flutter analyze",
+            "git status --short | Select-String 'lib'",
+        ).forEach { assertTrue(it, allowed(it)) }
+    }
+
+    @Test
+    fun `moving out of the project or running other programs asks`() {
+        listOf(
+            "Set-Location C:\\Windows; Get-Content hosts",
+            "cd ~; Get-Content .ssh/id_rsa",
+            "cd; Get-Content .ssh/id_rsa",
+            "cd -; Get-ChildItem",
+            "Set-Location \$HOME",
+            "git commit -m 'x'",
+            "git push",
+            "git -c core.pager=evil log",
+            "flutter pub get",
+            "npm install",
+            "Get-Content a.py | python3 -",
+            "git log --format=\"\$(Remove-Item build)\"",
+            "C:\\tools\\git.exe status",
+        ).forEach { assertFalse(it, allowed(it)) }
+    }
+
+    @Test
     fun `anything that writes, runs or reads elsewhere asks`() {
         listOf(
             "Get-ChildItem > files.txt",

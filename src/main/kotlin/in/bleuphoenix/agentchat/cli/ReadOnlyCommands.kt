@@ -556,9 +556,10 @@ object ReadOnlyCommands {
             }
         }
 
-        /** `dart analyze`, `flutter analyze` and `dart format --output=none`: they report, changing nothing. */
+        /** `dart analyze`, `flutter analyze`, `dart format --output=none` and `--version`: they report, changing nothing. */
         private fun checkDart(name: String, args: List<List<String>>) {
             val values = args.map { it.first() }
+            if (values == listOf("--version")) return
             when (values.firstOrNull()) {
                 "analyze" -> if (values.any { it.startsWith("--write") || it == "--watch" }) fail()
                 "format" -> if (name != "dart" || values.none { it == "--output=none" || it == "-onone" } &&
@@ -570,6 +571,7 @@ object ReadOnlyCommands {
         }
 
         private fun checkGit(args: List<List<String>>) {
+            if (args.map { it.first() } == listOf("--version")) return
             var index = 0
             // Options before the subcommand.
             while (index < args.size && args[index].first().startsWith("-")) {
