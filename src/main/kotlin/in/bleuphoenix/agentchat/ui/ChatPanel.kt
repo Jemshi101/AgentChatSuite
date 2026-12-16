@@ -149,6 +149,8 @@ class ChatPanel(
         onToolSucceeded = { item, result -> if (item.name in FILE_EDITING_TOOLS) item.filePath?.let { fileEdited(it, result) } },
         onTurnEnd = { ranShellCommand ->
             if (ranShellCommand) ide.refreshProject()
+            // Files the turn deleted (rm, the agent's own delete tool) are listed as deleted, not left to review.
+            reviews.checkDeleted()
             saveTitle()
             nameChat()
             devSteps.removeFirstOrNull()?.let(::runDevStep)

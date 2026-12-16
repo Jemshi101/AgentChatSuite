@@ -1,5 +1,6 @@
 package `in`.bleuphoenix.agentchat.review
 
+import com.intellij.openapi.application.WriteAction
 import com.intellij.openapi.editor.impl.DocumentMarkupModel
 import com.intellij.openapi.editor.markup.HighlighterTargetArea
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -119,6 +120,44 @@ class ReviewServiceTest : BasePlatformTestCase() {
         assertFalse(created.exists())
         assertEquals("class Gone\n", gone.readText())
         assertTrue(reviews.state.files.isEmpty())
+    }
+
+    fun `test a file deleted under review stays listed as deleted with nothing to review`() {
+        val created = claudeWrote("New.kt", "a\n")
+        reviews.recordEdit(created.path, null)
+        val review = awaitHunks(created, 1)
+
+        // Deleted through the IDE (the VFS hears of it).
+        val virtualFile = LocalFileSystem.getInstance().refreshAndFindFileByIoFile(created)!!
+        WriteAction.runAndWait<Exception> { virtualFile.delete(this) }
+        waitFor { review.deleted }
+        assertTrue(review.hunks.isEmpty())
+        assertEquals(listOf(review), reviews.state.shown)
+        assertTrue("nothing to review", reviews.state.pending.isEmpty())
+
+        // Rejecting it puts nothing back and tells the agent nothing; it just leaves the list.
+        reviews.rejectFiles(listOf(review))
+        waitFor { reviews.state.files.isEmpty() }
+        assertFalse(created.exists())
+        assertNull(reviews.takeRejectionNote())
+    }
+
+    fun `test a file removed behind the IDE's back is found at the turn's end, and is reviewed again if rewritten`() {
+        val file = claudeWrote("Main.kt", "a\nB\n")
+        reviews.recordEdit(file.path, "a\nb\n")
+        val review = awaitHunks(file, 1)
+
+        // A shell command's rm.
+        assertTrue(file.delete())
+        reviews.checkDeleted()
+        waitFor { review.deleted }
+        assertTrue(reviews.state.pending.isEmpty())
+
+        // The agent writes it again: back under review against the first baseline.
+        claudeWrote("Main.kt", "a\nC\n")
+        reviews.recordEdit(file.path, null)
+        waitFor { !review.deleted && review.hunks.size == 1 }
+        assertEquals(listOf(review), reviews.state.pending)
     }
 
     /** Writes [text] behind the IDE's back, as the CLI does, and returns the file. */

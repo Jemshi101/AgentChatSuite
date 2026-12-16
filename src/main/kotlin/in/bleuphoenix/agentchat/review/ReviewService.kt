@@ -20,6 +20,10 @@ import com.intellij.openapi.util.text.StringUtil
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VfsUtil
 import com.intellij.openapi.vfs.VirtualFile
+import com.intellij.openapi.vfs.VirtualFileManager
+import com.intellij.openapi.vfs.newvfs.BulkFileListener
+import com.intellij.openapi.vfs.newvfs.events.VFileDeleteEvent
+import com.intellij.openapi.vfs.newvfs.events.VFileEvent
 import java.io.File
 
 /**
@@ -44,6 +48,28 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
     private val documents = HashMap<String, Document>()
     private val rejected = linkedSetOf<String>()
 
+    init {
+        // A file under review that's deleted (or a folder holding it) stays listed as deleted, with nothing to review.
+        project.messageBus.connect(this).subscribe(VirtualFileManager.VFS_CHANGES, object : BulkFileListener {
+            override fun after(events: List<VFileEvent>) {
+                val gone = events.filterIsInstance<VFileDeleteEvent>().map { File(key(it.path)).toPath() }
+                if (gone.isEmpty()) return
+                onEdt {
+                    state.files.filter { file -> !file.deleted && gone.any { File(file.path).toPath().startsWith(it) } }
+                        .forEach(::markDeleted)
+                }
+            }
+        })
+    }
+
+    /**
+     * Marks files under review that are no longer on disk as deleted. The IDE may not have heard of a deletion yet
+     * (a shell command's `rm`), so this is checked at the end of each turn too.
+     */
+    fun checkDeleted() = onEdt {
+        state.files.filter { !it.deleted && !File(it.path).exists() }.forEach(::markDeleted)
+    }
+
     /**
      * Records that Claude changed [path]. [original] is the text before this edit, or null if the edit created the
      * file. A file already under review keeps its earlier baseline. [fromChat] is false for an inline edit, which the
@@ -54,6 +80,8 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
         val review = state.find(key) ?: FileReview(key, StringUtil.convertLineSeparators(original.orEmpty()), created = original == null)
             .also { it.fromChat = false; state.files += it }
         if (fromChat) review.fromChat = true
+        // Written again after it was deleted: back under review.
+        review.deleted = false
         // The CLI wrote the file on disk; load the new text into the IDE, then follow the document.
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
@@ -150,6 +178,8 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
 
     override fun rejectFiles(files: List<FileReview>) = later {
         files.forEach { file ->
+            // A deleted file has nothing left to put back.
+            if (file.deleted) return@forEach drop(file)
             val document = documents[file.path]
             if (file.created) {
                 // Undoing a new file means removing it.
@@ -222,6 +252,16 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
         } catch (e: Exception) {
             LOG.warn("Couldn't delete ${file.path}", e)
         }
+    }
+
+    /** [file] is gone: it stays listed, deleted, with no changes and no document to follow. */
+    private fun markDeleted(file: FileReview) {
+        LOG.info("${file.name} was deleted while under review")
+        file.deleted = true
+        file.hunks = emptyList()
+        inline.clear(file.path)
+        documents.remove(file.path)
+        listeners.remove(file.path)?.let(Disposer::dispose)
     }
 
     private fun dropIfDone(file: FileReview) {

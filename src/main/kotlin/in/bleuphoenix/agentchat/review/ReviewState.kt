@@ -16,7 +16,10 @@ class ReviewState {
     fun find(path: String): FileReview? = files.firstOrNull { it.path == path }
 
     /** Files that still have changes to review, in the order Claude first changed them. */
-    val pending: List<FileReview> get() = files.filter { it.hunks.isNotEmpty() }
+    val pending: List<FileReview> get() = files.filter { it.hunks.isNotEmpty() && !it.deleted }
+
+    /** Files that still have changes to review, and those deleted since they were changed (nothing to review). */
+    val shown: List<FileReview> get() = files.filter { it.hunks.isNotEmpty() || it.deleted }
 }
 
 /** One file under review. [created] means Claude made the file; its baseline is empty. */
@@ -24,6 +27,9 @@ class FileReview(val path: String, baseline: String, val created: Boolean) {
     var baseline by mutableStateOf(baseline)
     var current by mutableStateOf<String?>(null)
     var hunks by mutableStateOf<List<Hunk>>(emptyList())
+
+    /** The file was deleted after it was changed (by the agent or anyone): its changes are gone, nothing to review. */
+    var deleted by mutableStateOf(false)
 
     /** Whether the chat's Claude made changes here, so it's told when they're rejected (not for inline edits only). */
     var fromChat = true

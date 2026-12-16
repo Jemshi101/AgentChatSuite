@@ -73,6 +73,38 @@ class ActivityStripClickTest {
 
     @OptIn(ExperimentalComposeUiApi::class)
     @Test
+    fun `a deleted file offers only Dismiss, and with only deleted files left, Clear`() {
+        val state = ChatState()
+        state.review = ReviewState().apply {
+            files += FileReview("/work/a/Gone.kt", "", created = true).apply { update("val g = 1\n"); deleted = true; hunks = emptyList() }
+        }
+        state.editedFiles += "/work/a/Gone.kt"
+        state.activityExpanded = true
+        val scene = ImageComposeScene(440, 200, Density(1f)) { IntUiTheme(isDark = true) { ActivityStrip(state, actions) } }
+        var time = 0L
+        fun frames() = repeat(6) { scene.render(time); time += 50_000_000L }
+        try {
+            frames()
+            assertEquals("listed, though there's nothing to review", 1, state.changedFiles.size)
+            val hits = linkedSetOf<String>()
+            for (y in 30 until 200 step 3) for (x in 20 until 440 step 5) {
+                calls.clear()
+                val at = Offset(x.toFloat(), y.toFloat())
+                scene.sendPointerEvent(PointerEventType.Move, at)
+                scene.sendPointerEvent(PointerEventType.Press, at, buttons = PointerButtons(isPrimaryPressed = true), button = PointerButton.Primary)
+                scene.sendPointerEvent(PointerEventType.Release, at, button = PointerButton.Primary)
+                frames()
+                hits += calls
+            }
+            // Dismiss and Clear both just take it off the list (acceptChanges); nothing opens, nothing is rejected.
+            assertEquals(hits.toString(), setOf("acceptChanges(1)"), hits)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @OptIn(ExperimentalComposeUiApi::class)
+    @Test
     fun `a section heading folds and unfolds its rows`() {
         val state = ChatState()
         state.tasks += TaskEntry("1", "Write the parser", "Writing the parser")

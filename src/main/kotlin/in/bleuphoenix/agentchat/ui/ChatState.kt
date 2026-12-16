@@ -77,9 +77,12 @@ class ChatState {
     /** Files this chat's Claude edited (review keys), so the changes strip lists this chat's changes only. */
     val editedFiles = mutableStateListOf<String>()
 
-    /** This chat's changes still waiting for review, in the order Claude first made them. */
+    /**
+     * This chat's changes still waiting for review, in the order Claude first made them, and the changed files deleted
+     * since (shown as deleted, with nothing to review).
+     */
     val changedFiles: List<`in`.bleuphoenix.agentchat.review.FileReview>
-        get() = review?.pending?.filter { it.path in editedFiles }.orEmpty()
+        get() = review?.shown?.filter { it.path in editedFiles }.orEmpty()
 
     /** Background work (shell commands and agents run in the background): running, or finished since the last message. */
     val background = mutableStateListOf<BackgroundTask>()

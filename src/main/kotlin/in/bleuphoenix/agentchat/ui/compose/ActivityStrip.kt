@@ -57,6 +57,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun ActivityStrip(state: ChatState, actions: ChatActions) {
     val files = state.changedFiles
+    // Deleted files are listed too, but there's nothing in them to review, accept or reject.
+    val toReview = files.filterNot { it.deleted }
+    val deleted = files.size - toReview.size
     val background = state.background.toList()
     val tasks = state.tasks.toList()
     val commands = state.shellCommands
@@ -96,9 +99,12 @@ fun ActivityStrip(state: ChatState, actions: ChatActions) {
             } else if (background.isNotEmpty()) parts += {
                 Text("${background.size} finished", style = smallStyle(), color = colors.muted)
             }
-            if (files.isNotEmpty()) parts += {
-                Text(if (files.size == 1) "1 File" else "${files.size} Files", style = smallStyle(), fontWeight = FontWeight.Medium)
-                DiffStat(files.sumOf { it.added }, files.sumOf { it.removed })
+            if (toReview.isNotEmpty()) parts += {
+                Text(if (toReview.size == 1) "1 File" else "${toReview.size} Files", style = smallStyle(), fontWeight = FontWeight.Medium)
+                DiffStat(toReview.sumOf { it.added }, toReview.sumOf { it.removed })
+            }
+            if (deleted > 0) parts += {
+                Text(if (deleted == 1) "1 deleted" else "$deleted deleted", style = smallStyle(), color = colors.muted)
             }
             if (parts.isEmpty()) parts += {
                 Text(if (commands.size == 1) "1 command" else "${commands.size} commands", style = smallStyle(), color = colors.muted)
@@ -117,7 +123,7 @@ fun ActivityStrip(state: ChatState, actions: ChatActions) {
                 modifier = Modifier.weight(1f),
             )
             if (state.busy) Pill("Stop", primary = false, onClick = actions::stop)
-            if (files.isNotEmpty()) Pill("Review", primary = true, onClick = actions::openReview)
+            if (toReview.isNotEmpty()) Pill("Review", primary = true, onClick = actions::openReview)
         }
         if (state.activityExpanded) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.6f)))
@@ -143,8 +149,13 @@ fun ActivityStrip(state: ChatState, actions: ChatActions) {
                     Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                 ) {
-                    Pill("Reject all", primary = false) { actions.rejectChanges(files) }
-                    Pill("Accept all", primary = true) { actions.acceptChanges(files) }
+                    // Either clears the deleted files too; with only those left, there's nothing to accept or reject.
+                    if (toReview.isEmpty()) {
+                        Pill("Clear", primary = false) { actions.acceptChanges(files) }
+                    } else {
+                        Pill("Reject all", primary = false) { actions.rejectChanges(files) }
+                        Pill("Accept all", primary = true) { actions.acceptChanges(files) }
+                    }
                 }
             }
         }
@@ -289,7 +300,10 @@ private fun BackgroundRow(task: BackgroundTask, actions: ChatActions) {
     }
 }
 
-/** A changed file: its name (opens it at the change), its folder, its counts and Reject / Accept for the whole file. */
+/**
+ * A changed file: its name (opens it at the change), its folder, its counts and Reject / Accept for the whole file.
+ * A file deleted since has a "deleted" chip instead, and only Dismiss: there's nothing left to review.
+ */
 @Composable
 private fun ChangedFileRow(file: FileReview, actions: ChatActions) {
     val colors = chatColors()
@@ -302,13 +316,19 @@ private fun ChangedFileRow(file: FileReview, actions: ChatActions) {
             Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(4.dp))
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable { actions.openChangedFile(file) },
+                .then(if (file.deleted) Modifier else Modifier.pointerHoverIcon(PointerIcon.Hand).clickable { actions.openChangedFile(file) }),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(file.name, style = monoStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (file.created) Text("new", style = smallStyle(), color = colors.success)
+            Text(
+                file.name,
+                style = monoStyle(),
+                color = if (file.deleted) colors.muted else colors.text,
+                textDecoration = if (file.deleted) TextDecoration.LineThrough else null,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (file.deleted) DeletedChip() else if (file.created) Text("new", style = smallStyle(), color = colors.success)
             Text(
                 file.path.substringBeforeLast('/').substringAfterLast('/').let { if (it.isEmpty()) "" else "$it/" },
                 style = smallStyle(),
@@ -318,8 +338,29 @@ private fun ChangedFileRow(file: FileReview, actions: ChatActions) {
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        DiffStat(file.added, file.removed)
-        Pill("Reject", primary = false) { actions.rejectChanges(listOf(file)) }
-        Pill("Accept", primary = true) { actions.acceptChanges(listOf(file)) }
+        if (file.deleted) {
+            Pill("Dismiss", primary = false) { actions.acceptChanges(listOf(file)) }
+        } else {
+            DiffStat(file.added, file.removed)
+            Pill("Reject", primary = false) { actions.rejectChanges(listOf(file)) }
+            Pill("Accept", primary = true) { actions.acceptChanges(listOf(file)) }
+        }
     }
+}
+
+/** Marks a changed file that was deleted since: nothing to review, accept or reject. */
+@Composable
+internal fun DeletedChip() {
+    val colors = chatColors()
+    val shape = RoundedCornerShape(4.dp)
+    Text(
+        "deleted",
+        style = smallStyle(),
+        color = colors.error,
+        maxLines = 1,
+        modifier = Modifier
+            .clip(shape)
+            .background(colors.error.copy(alpha = 0.12f))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
 }
