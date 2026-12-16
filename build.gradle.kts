@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.8"
+version = "0.1.9"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,9 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.9: Deleting a file that was there before (committed, or before the agent changed it) is a change
+                  to review: Reject puts the file back, Accept leaves it deleted. Committed files the agent deletes
+                  without editing (rm, git rm) are listed too, with their text from git.</li>
               <li>0.1.8: A changed file that's deleted afterwards (by the agent or anyone) stays in the changed files
                   with a "deleted" chip and only Dismiss: there's nothing left to review, accept or reject.</li>
               <li>0.1.7: On Windows, agents' PowerShell commands that move into the project and run read-only programs
