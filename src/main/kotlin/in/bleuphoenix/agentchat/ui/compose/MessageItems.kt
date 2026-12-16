@@ -481,8 +481,9 @@ private fun ChangesCard(item: ChangesItem, actions: ChatActions) {
     val colors = chatColors()
     val shape = RoundedCornerShape(10.dp)
     val shown = item.review.shown.filter { it.path in item.paths }
-    // Files deleted since are listed as deleted: nothing in them to review.
-    val pending = shown.filterNot { it.deleted }
+    // New files deleted since are listed as deleted, with nothing to review; deleting a file that was there before is
+    // a change to accept or reject.
+    val pending = shown.filterNot { it.deleted && it.created }
     Column(
         Modifier
             .fillMaxWidth()
@@ -497,7 +498,7 @@ private fun ChangesCard(item: ChangesItem, actions: ChatActions) {
             DocumentGlyph(colors.muted)
             Text("${filesLabel(item.paths.size).replaceFirstChar { it.uppercase() }} changed", fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            if (pending.isNotEmpty()) Link("Review", onClick = actions::openReview)
+            if (pending.any { !it.deleted }) Link("Review", onClick = actions::openReview)
         }
         if (shown.isEmpty()) {
             Text("All changes reviewed", style = smallStyle(), color = colors.muted)
@@ -515,7 +516,7 @@ private fun ChangesCard(item: ChangesItem, actions: ChatActions) {
                     Text(
                         file.name,
                         style = monoStyle(),
-                        color = if (file.deleted) colors.muted else colors.text,
+                        color = if (file.deleted && file.created) colors.muted else colors.text,
                         textDecoration = if (file.deleted) TextDecoration.LineThrough else null,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -523,7 +524,7 @@ private fun ChangesCard(item: ChangesItem, actions: ChatActions) {
                     )
                     if (file.deleted) DeletedChip() else if (file.created) Text("new", style = smallStyle(), color = colors.success)
                 }
-                if (!file.deleted) DiffStat(file.added, file.removed)
+                if (!file.deleted || !file.created) DiffStat(file.added, file.removed)
             }
         }
         if (pending.isEmpty()) return@Column

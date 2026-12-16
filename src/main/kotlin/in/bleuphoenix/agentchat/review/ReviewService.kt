@@ -95,6 +95,18 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
         }
     }
 
+    /**
+     * Records that the agent deleted [path], a file that was there before (committed: [original] is its text from
+     * git). A file already under review keeps its earlier baseline. Call on the EDT.
+     */
+    fun recordDeletion(path: String, original: String) {
+        val key = key(path)
+        val review = state.find(key) ?: FileReview(key, StringUtil.convertLineSeparators(original), created = false)
+            .also { state.files += it }
+        review.fromChat = true
+        if (!review.deleted) markDeleted(review)
+    }
+
     fun openTab(focus: Boolean) {
         FileEditorManager.getInstance(project).openFile(reviewFile, focus)
     }
@@ -178,8 +190,14 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
 
     override fun rejectFiles(files: List<FileReview>) = later {
         files.forEach { file ->
-            // A deleted file has nothing left to put back.
-            if (file.deleted) return@forEach drop(file)
+            if (file.deleted) {
+                // Rejecting a deletion brings the file back as it was; a new file that's gone has nothing to put back.
+                if (!file.created) {
+                    recreate(File(file.path), file.baseline)
+                    if (file.fromChat) rejected += file.path
+                }
+                return@forEach drop(file)
+            }
             val document = documents[file.path]
             if (file.created) {
                 // Undoing a new file means removing it.

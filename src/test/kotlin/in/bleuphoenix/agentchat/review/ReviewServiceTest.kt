@@ -160,6 +160,37 @@ class ReviewServiceTest : BasePlatformTestCase() {
         assertEquals(listOf(review), reviews.state.pending)
     }
 
+    fun `test deleting a file that was there before is a change, and rejecting it puts the file back`() {
+        val file = claudeWrote("Main.kt", "a\nB\n")
+        reviews.recordEdit(file.path, "a\nb\n")
+        val review = awaitHunks(file, 1)
+
+        assertTrue(file.delete())
+        reviews.checkDeleted()
+        waitFor { review.deleted }
+        assertTrue(review.deletionToReview)
+        assertEquals("its lines before the agent's changes are what's removed", 2, review.removed)
+
+        reviews.rejectFiles(listOf(review))
+        waitFor { reviews.state.files.isEmpty() }
+        assertEquals("a\nb\n", file.readText())
+        assertTrue(reviews.takeRejectionNote()!!.contains("Main.kt"))
+    }
+
+    fun `test a committed file deleted without edits is reviewed with its text from git, and accepting leaves it deleted`() {
+        val file = claudeWrote("Old.kt", "x\ny\nz\n")
+        assertTrue(file.delete())
+        reviews.recordDeletion(file.path, "x\ny\nz\n")
+        val review = reviews.state.find(ReviewService.key(file.path))!!
+        assertTrue(review.deletionToReview)
+        assertEquals(3, review.removed)
+        assertEquals(listOf(review), reviews.state.shown)
+
+        reviews.acceptFiles(listOf(review))
+        waitFor { reviews.state.files.isEmpty() }
+        assertFalse(file.exists())
+    }
+
     /** Writes [text] behind the IDE's back, as the CLI does, and returns the file. */
     private fun claudeWrote(name: String, text: String): File {
         val file = File(dir, name)

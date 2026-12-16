@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.text.TextRange
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
+import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import com.intellij.util.concurrency.AppExecutorUtil
 import com.intellij.ide.BrowserUtil
@@ -48,6 +49,7 @@ import `in`.bleuphoenix.agentchat.plan.PlanFiles
 import `in`.bleuphoenix.agentchat.plan.PlanService
 import `in`.bleuphoenix.agentchat.review.Checkpoints
 import `in`.bleuphoenix.agentchat.review.FileReview
+import `in`.bleuphoenix.agentchat.review.GitDeletions
 import `in`.bleuphoenix.agentchat.review.ReviewService
 import `in`.bleuphoenix.agentchat.settings.AgentChatSettings
 import `in`.bleuphoenix.agentchat.ui.compose.ChatActions
@@ -105,6 +107,9 @@ class ChatPanel(
     // Files Claude changed in the current turn, for the "Files changed" card when it ends.
     private val turnEditedPaths = linkedSetOf<String>()
 
+    // Committed files already deleted when the turn started (null outside git), so the turn's own deletions stand out.
+    private var deletedBeforeTurn: Future<Set<String>?>? = null
+
     // File contents before each message's changes, for "Restore checkpoint"; the message being answered now.
     private val checkpoints = Checkpoints()
     private var currentTurn: UserItem? = null
@@ -149,18 +154,23 @@ class ChatPanel(
         onToolSucceeded = { item, result -> if (item.name in FILE_EDITING_TOOLS) item.filePath?.let { fileEdited(it, result) } },
         onTurnEnd = { ranShellCommand ->
             if (ranShellCommand) ide.refreshProject()
-            // Files the turn deleted (rm, the agent's own delete tool) are listed as deleted, not left to review.
-            reviews.checkDeleted()
             saveTitle()
             nameChat()
             devSteps.removeFirstOrNull()?.let(::runDevStep)
-            if (turnEditedPaths.isNotEmpty()) {
-                reducer.addChanges(turnEditedPaths.toList(), reviews.state)
-                turnEditedPaths.clear()
-                reviews.openTab(focus = false)
+            // Files the turn deleted (rm, the agent's own delete tool) are listed as deleted, and committed ones it
+            // deleted without editing are put up for review; then the turn's "Files changed" card.
+            val edited = turnEditedPaths.toList()
+            turnEditedPaths.clear()
+            reviews.checkDeleted()
+            reviewDeletions(currentTurn) { deleted ->
+                val changed = (edited + deleted).distinct()
+                if (changed.isNotEmpty()) {
+                    reducer.addChanges(changed, reviews.state)
+                    reviews.openTab(focus = false)
+                }
+                // After the turn's last items are added.
+                ApplicationManager.getApplication().invokeLater(::sendNextQueued, ModalityState.nonModal()) { disposed }
             }
-            // After the turn's last items are added.
-            ApplicationManager.getApplication().invokeLater(::sendNextQueued, ModalityState.nonModal()) { disposed }
         },
         // Like Cursor, a finished plan opens in an editor tab right away.
         onPlanReady = { openPlan(it) },
@@ -335,6 +345,35 @@ class ChatPanel(
         updateRestorable()
     }
 
+    /**
+     * Committed files the turn deleted (git's deletions now, less those when it started): each is put up for review
+     * with its text from git, and kept for "Restore checkpoint". Calls [then] on the EDT with their review keys.
+     */
+    private fun reviewDeletions(turn: UserItem?, then: (List<String>) -> Unit) {
+        val before = deletedBeforeTurn
+        deletedBeforeTurn = null
+        // Outside git (known by now, usually) there's nothing to look up: the card follows the turn at once.
+        if (before == null || before.isDone && runCatching { before.get() }.getOrNull() == null) return then(emptyList())
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val dir = File(workDir)
+            val earlier = runCatching { before.get(10, TimeUnit.SECONDS) }.getOrNull()
+            val now = GitDeletions.deleted(dir)
+            val deleted = if (earlier == null || now == null) emptyMap() else {
+                (now - earlier).take(GitDeletions.MAX_FILES)
+                    .mapNotNull { path -> GitDeletions.original(dir, path)?.let { ReviewService.key(path) to it } }.toMap()
+            }
+            ApplicationManager.getApplication().invokeLater({
+                deleted.forEach { (path, text) ->
+                    reviews.recordDeletion(path, text)
+                    if (path !in state.editedFiles) state.editedFiles += path
+                    turn?.let { checkpoints.record(it.key, path, text) }
+                }
+                if (deleted.isNotEmpty()) updateRestorable()
+                then(deleted.keys.toList())
+            }, ModalityState.nonModal()) { disposed }
+        }
+    }
+
     private fun updateRestorable() {
         state.items.filterIsInstance<UserItem>().forEach { it.restorable = checkpoints.hasChangesFrom(it.key) }
     }
@@ -444,6 +483,7 @@ class ChatPanel(
         }
         reducer.addUserMessage(text, attachments)
         currentTurn = (state.items.last() as UserItem).also { checkpoints.startTurn(it.key) }
+        deletedBeforeTurn = ApplicationManager.getApplication().executeOnPooledThread<Set<String>?> { GitDeletions.deleted(File(workDir)) }
         if (slashCommand(text) != null) {
             // The CLI runs it only when the message starts with it, so nothing goes before it, and attached files
             // become its arguments.

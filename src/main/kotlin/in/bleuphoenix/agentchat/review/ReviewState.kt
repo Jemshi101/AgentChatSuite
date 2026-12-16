@@ -18,7 +18,10 @@ class ReviewState {
     /** Files that still have changes to review, in the order Claude first changed them. */
     val pending: List<FileReview> get() = files.filter { it.hunks.isNotEmpty() && !it.deleted }
 
-    /** Files that still have changes to review, and those deleted since they were changed (nothing to review). */
+    /**
+     * Files that still have changes to review, and deleted ones: deletions of files that were there before (to accept
+     * or reject) and files the agent created and deleted again (nothing to review).
+     */
     val shown: List<FileReview> get() = files.filter { it.hunks.isNotEmpty() || it.deleted }
 }
 
@@ -28,15 +31,26 @@ class FileReview(val path: String, baseline: String, val created: Boolean) {
     var current by mutableStateOf<String?>(null)
     var hunks by mutableStateOf<List<Hunk>>(emptyList())
 
-    /** The file was deleted after it was changed (by the agent or anyone): its changes are gone, nothing to review. */
+    /**
+     * The file was deleted (by the agent or anyone). One the agent [created] has nothing left to review. One that was
+     * there before (committed, or before the agent changed it) is a change in itself: rejecting the deletion puts
+     * [baseline] back, accepting it leaves the file deleted.
+     */
     var deleted by mutableStateOf(false)
+
+    /** A deletion to accept or reject, rather than a new file that's simply gone. */
+    val deletionToReview: Boolean get() = deleted && !created
 
     /** Whether the chat's Claude made changes here, so it's told when they're rejected (not for inline edits only). */
     var fromChat = true
 
     val name: String get() = path.substringAfterLast('/')
-    val added: Int get() = hunks.sumOf { it.added.size }
-    val removed: Int get() = hunks.sumOf { it.removed.size }
+    val added: Int get() = if (deleted) 0 else hunks.sumOf { it.added.size }
+    val removed: Int get() = if (deleted) {
+        if (created || baseline.isEmpty()) 0 else baseline.lines().size - if (baseline.endsWith("\n")) 1 else 0
+    } else {
+        hunks.sumOf { it.removed.size }
+    }
 
     /** Recomputes the hunks from [baseline] and [text], the file's current content. */
     fun update(text: String) {

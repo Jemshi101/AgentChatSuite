@@ -57,8 +57,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun ActivityStrip(state: ChatState, actions: ChatActions) {
     val files = state.changedFiles
-    // Deleted files are listed too, but there's nothing in them to review, accept or reject.
-    val toReview = files.filterNot { it.deleted }
+    // New files deleted again are listed too, but there's nothing in them to review, accept or reject. Deleting a file
+    // that was there before is a change to review like any other.
+    val toReview = files.filterNot { it.deleted && it.created }
     val deleted = files.size - toReview.size
     val background = state.background.toList()
     val tasks = state.tasks.toList()
@@ -123,7 +124,8 @@ fun ActivityStrip(state: ChatState, actions: ChatActions) {
                 modifier = Modifier.weight(1f),
             )
             if (state.busy) Pill("Stop", primary = false, onClick = actions::stop)
-            if (toReview.isNotEmpty()) Pill("Review", primary = true, onClick = actions::openReview)
+            // The Review tab has the files still on disk; deletions are accepted or rejected here.
+            if (toReview.any { !it.deleted }) Pill("Review", primary = true, onClick = actions::openReview)
         }
         if (state.activityExpanded) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border.copy(alpha = 0.6f)))
@@ -302,7 +304,8 @@ private fun BackgroundRow(task: BackgroundTask, actions: ChatActions) {
 
 /**
  * A changed file: its name (opens it at the change), its folder, its counts and Reject / Accept for the whole file.
- * A file deleted since has a "deleted" chip instead, and only Dismiss: there's nothing left to review.
+ * A deleted file has a "deleted" chip: one that was there before keeps Reject (puts it back) and Accept (leaves it
+ * deleted); a new file that's gone again has only Dismiss, as there's nothing left to review.
  */
 @Composable
 private fun ChangedFileRow(file: FileReview, actions: ChatActions) {
@@ -323,7 +326,7 @@ private fun ChangedFileRow(file: FileReview, actions: ChatActions) {
             Text(
                 file.name,
                 style = monoStyle(),
-                color = if (file.deleted) colors.muted else colors.text,
+                color = if (file.deleted && file.created) colors.muted else colors.text,
                 textDecoration = if (file.deleted) TextDecoration.LineThrough else null,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -338,7 +341,7 @@ private fun ChangedFileRow(file: FileReview, actions: ChatActions) {
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        if (file.deleted) {
+        if (file.deleted && file.created) {
             Pill("Dismiss", primary = false) { actions.acceptChanges(listOf(file)) }
         } else {
             DiffStat(file.added, file.removed)
