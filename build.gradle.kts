@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.9"
+version = "0.1.10"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,10 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.10: Tests and analysis run without asking also with their output trimmed or filtered
+                  (./gradlew test 2>&amp;1 | tail -50), chained (flutter analyze &amp;&amp; flutter test) or in PowerShell.
+                  Reading logs doesn't ask either: *.log files, log folders (~/Library/Logs, Android Studio's log)
+                  and adb logcat -d.</li>
               <li>0.1.9: Deleting a file that was there before (committed, or before the agent changed it) is a change
                   to review: Reject puts the file back, Accept leaves it deleted. Committed files the agent deletes
                   without editing (rm, git rm) are listed too, with their text from git.</li>
