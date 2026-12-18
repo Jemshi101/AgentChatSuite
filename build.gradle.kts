@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.10"
+version = "0.1.11"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,9 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.11: Command cards show a short description (the agent's own, or the programs the command runs:
+                  git branch · grep · git push) instead of the raw command. Hovering shows the command; expanding shows
+                  it in full with its output.</li>
               <li>0.1.10: Tests and analysis run without asking also with their output trimmed or filtered
                   (./gradlew test 2>&amp;1 | tail -50), chained (flutter analyze &amp;&amp; flutter test) or in PowerShell.
                   Reading logs doesn't ask either: *.log files, log folders (~/Library/Logs, Android Studio's log)
