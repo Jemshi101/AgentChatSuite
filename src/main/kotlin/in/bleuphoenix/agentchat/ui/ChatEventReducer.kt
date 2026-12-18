@@ -242,6 +242,11 @@ class ChatEventReducer(
             input = event.input,
             filePath = event.filePath,
             diffable = event.diffable,
+            label = if (event.isShell || event.name in COMMAND_TOOLS) {
+                CommandLabel.of(event.input, event.input?.get("command")?.takeIf { it.isJsonPrimitive }?.asString ?: event.summary)
+            } else {
+                null
+            },
         )
         event.id?.let { toolItems[it] = item }
         if (event.isAgent) item.agent = AgentProgress(type = event.agentType)

@@ -223,7 +223,12 @@ private fun CommandRow(item: ToolItem, actions: ChatActions) {
                 ToolStatus.Failed -> CrossGlyph(colors.error)
             }
         }
-        Text(item.summary, style = monoStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        val label = item.label
+        if (label != null) {
+            Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        } else {
+            Text(item.summary, style = monoStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        }
         Text(
             when {
                 item.background -> "background"

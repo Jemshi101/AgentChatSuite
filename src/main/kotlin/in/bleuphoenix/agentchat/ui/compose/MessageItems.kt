@@ -203,6 +203,7 @@ private fun AssistantText(item: AssistantTextItem, actions: ChatActions) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ToolCard(item: ToolItem, actions: ChatActions, repeats: Int = 1) {
     val colors = chatColors()
@@ -229,7 +230,17 @@ private fun ToolCard(item: ToolItem, actions: ChatActions, repeats: Int = 1) {
             ToolStatusIndicator(item.status)
             // A sub-agent is named by its type ("Explore"), like Cursor's agent cards.
             Text(item.agent?.type?.let { "$it agent" } ?: item.name, fontWeight = FontWeight.SemiBold)
-            FileSummary(item, actions, Modifier.weight(1f))
+            val label = item.label
+            if (label != null) {
+                // A command reads by what it does; hovering shows the command, expanding shows it whole.
+                Box(Modifier.weight(1f)) {
+                    Tooltip(tooltip = { Text(item.summary.take(600), style = monoStyle()) }) {
+                        Text(label, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            } else {
+                FileSummary(item, actions, Modifier.weight(1f))
+            }
             if (repeats > 1) RepeatBadge(repeats, "Failed $repeats times in a row with the same input; this is the last try.")
             if (item.diffable && item.status == ToolStatus.Succeeded) {
                 Link("Diff", onClick = { actions.showDiff(item) })
@@ -246,8 +257,14 @@ private fun ToolCard(item: ToolItem, actions: ChatActions, repeats: Int = 1) {
                 Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                SectionLabel("Input")
-                CodeBlock(item.inputJson)
+                val command = item.input?.get("command")?.takeIf { it.isJsonPrimitive }?.asString ?: item.summary
+                if (item.label != null && command.isNotBlank()) {
+                    SectionLabel("Command")
+                    CodeBlock(command)
+                } else {
+                    SectionLabel("Input")
+                    CodeBlock(item.inputJson)
+                }
                 item.result?.let { result ->
                     val failed = item.status == ToolStatus.Failed
                     SectionLabel(if (failed) "Error" else "Result")

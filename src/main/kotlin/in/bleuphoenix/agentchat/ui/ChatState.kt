@@ -212,6 +212,8 @@ class ToolItem(
     filePath: String?,
     /** Whether a "Diff" action makes sense after the call ran. */
     val diffable: Boolean,
+    /** For shell commands: a short description shown in place of the command, which the expanded card shows whole. */
+    val label: String? = null,
 ) : ChatItem(key) {
     /** Set later when the agent names the file only once the call has run (ACP agents). */
     var filePath by mutableStateOf(filePath)
