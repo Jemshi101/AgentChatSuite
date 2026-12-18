@@ -16,10 +16,11 @@ object PowerShellReadOnly {
 
     private const val MAX_LENGTH = 8_000
 
-    fun isReadOnlyInside(command: String, root: File): Boolean {
+    /** [tests]: test and analysis commands ([TestCommands]) are allowed too. */
+    fun isReadOnlyInside(command: String, root: File, tests: Boolean = false): Boolean {
         if (command.isBlank() || command.length > MAX_LENGTH) return false
         return try {
-            Checker(root).check(Lexer(command).tokens())
+            Checker(root, tests).check(Lexer(command).tokens())
             true
         } catch (_: Refused) {
             false
@@ -62,6 +63,9 @@ object PowerShellReadOnly {
                     // A backtick outside a string only continues a line.
                     c == '`' -> { i++; if (i < text.length && (text[i] == '\n' || text[i] == '\r')) i++ else refuse() }
                     c == '#' -> while (i < text.length && text[i] != '\n') i++
+                    // 2>&1 and *>&1 only merge the output streams; any other redirection writes somewhere.
+                    (c == '2' || c == '*') && text.startsWith(">&1", i + 1) && (i == 0 || text[i - 1].isWhitespace()) &&
+                        text.getOrNull(i + 4)?.let { it.isWhitespace() || it in "|;)}" } != false -> i += 4
                     c == '\'' -> out += single()
                     c == '"' -> out += double()
                     c == '$' && text.getOrNull(i + 1) == '(' -> { out += Op("("); i += 2 }
@@ -187,7 +191,7 @@ object PowerShellReadOnly {
 
     // ---- Checking -----------------------------------------------------------------------------------------------
 
-    private class Checker(private val root: File) {
+    private class Checker(private val root: File, private val tests: Boolean) {
         /** Variables the script set to something in the project: safe to read files from. */
         private val inside = mutableSetOf("_", "psitem", "pwd")
 
@@ -267,8 +271,9 @@ object PowerShellReadOnly {
         private fun program(tokens: List<Token>, start: Int): Int {
             // Text piped into a program could be code it runs (`… | python3 -`).
             if (tokens.getOrNull(start - 1) == Op("|")) refuse()
-            val name = (tokens[start] as Word).text.lowercase().removeSuffix(".exe")
-            if (!Regex("[a-z][a-z0-9_.-]*").matches(name)) refuse()
+            // A program on the PATH, or one in the current folder (.\gradlew.bat), which the checker finds in the project.
+            val name = (tokens[start] as Word).text.lowercase().removeSuffix(".exe").replace('\\', '/')
+            if (!Regex("(\\./)?[a-z][a-z0-9_.-]*").matches(name)) refuse()
             val args = mutableListOf<String>()
             var glue = false
             var index = start + 1
@@ -290,7 +295,7 @@ object PowerShellReadOnly {
                 index++
             }
             val command = (listOf(name) + args.map { "'" + it.replace("'", "'\\''") + "'" }).joinToString(" ")
-            if (!ReadOnlyCommands.isReadOnlyInside(command, root)) refuse()
+            if (!ReadOnlyCommands.isReadOnlyInside(command, root, tests = tests)) refuse()
             return index
         }
 

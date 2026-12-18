@@ -4,31 +4,22 @@ import java.io.File
 
 /**
  * Commands that run the project's tests or code analysis (Settings: Run tests and code analysis without asking):
- * Gradle test, check, lint and compile tasks, `flutter test`, `npm test`, `pytest`, `go test`, `cargo clippy`…
- * Only a simple command: no pipes, redirects, `;`, `$(…)` or other commands after it, at most a `cd` into the
- * project and a `timeout` before it, and no options that load other code or upload anything (`--init-script`,
- * `--scan`, `-P`…).
+ * Gradle test, check, lint and compile tasks, `flutter test`, `npm test`, `pytest`, `go test`, `cargo clippy`…, with
+ * no options that load other code or upload anything (`--init-script`, `--scan`, `-P`…).
+ *
+ * The command around them is read as [ReadOnlyCommands] and [PowerShellReadOnly] read commands, so the usual shapes
+ * pass: `cd app && flutter test`, `./gradlew test 2>&1 | tail -50`, `flutter test | Select-String FAIL`, a look at the
+ * logs after. Anything else in it must only read, as without tests.
  */
 object TestCommands {
 
-    fun isTestOrAnalysis(command: String, projectDir: File): Boolean {
-        val text = command.trim()
-        if (text.isEmpty() || text.any { it in "\n\r;|<>`" } || "$(" in text || "\${" in text) return false
-        // At most `cd <folder in the project> && <command>`.
-        val parts = text.split("&&").map { it.trim() }
-        if (parts.size > 2 || parts.any { it.isEmpty() || '&' in it }) return false
-        var dir = projectDir.canonicalFile
-        if (parts.size == 2) {
-            val cd = tokens(parts[0]) ?: return false
-            if (cd.size != 2 || cd[0] != "cd") return false
-            dir = resolve(cd[1], dir) ?: return false
-            if (!dir.path.startsWith(projectDir.canonicalPath)) return false
-        }
-        var words = tokens(parts.last()) ?: return false
-        if (words.firstOrNull() == "timeout" && words.size > 2 && words[1].matches(Regex("\\d+[smh]?"))) words = words.drop(2)
-        val program = words.firstOrNull() ?: return false
-        val args = words.drop(1)
-        return when (program.substringAfterLast('/').substringAfterLast('\\')) {
+    fun isTestOrAnalysis(command: String, projectDir: File): Boolean =
+        ReadOnlyCommands.isReadOnlyInside(command, projectDir, tests = true) ||
+            PowerShellReadOnly.isReadOnlyInside(command, projectDir, tests = true)
+
+    /** Whether [program] (its name, without a folder) with [args] runs tests or analysis. */
+    fun runsTests(program: String, args: List<String>): Boolean =
+        when (program.substringAfterLast('/').substringAfterLast('\\')) {
             "gradlew", "gradlew.bat", "gradle" -> gradle(args)
             "mvnw", "mvn" -> args.isNotEmpty() && args.all { it in MAVEN_GOALS || it in setOf("-q", "--quiet", "-o", "--offline", "-B", "--batch-mode") || it.startsWith("-Dtest=") }
             "flutter" -> args.firstOrNull() in setOf("test", "analyze") && args.none { it.startsWith("--update-goldens") }
@@ -43,7 +34,6 @@ object TestCommands {
             "xcodebuild" -> args.any { it == "test" || it == "analyze" } && args.none { it in setOf("archive", "install", "-exportArchive") }
             else -> false
         }
-    }
 
     /** Gradle: test, check, lint, compile and assemble tasks with output and test-filter options only. */
     private fun gradle(args: List<String>): Boolean {
@@ -67,31 +57,6 @@ object TestCommands {
     private fun script(args: List<String>): Boolean {
         val name = if (args.firstOrNull() == "run") args.getOrNull(1) else args.firstOrNull()
         return name != null && SCRIPT.matches(name) && args.none { it.startsWith("--fix") || it == "-u" }
-    }
-
-    /** Splits a simple command into words, with quotes; null when a quote isn't closed. */
-    private fun tokens(command: String): List<String>? {
-        val words = mutableListOf<String>()
-        val word = StringBuilder()
-        var quote: Char? = null
-        var inWord = false
-        for (c in command) {
-            when {
-                quote != null -> if (c == quote) quote = null else word.append(c)
-                c == '\'' || c == '"' -> { quote = c; inWord = true }
-                c.isWhitespace() -> if (inWord) { words += word.toString(); word.setLength(0); inWord = false }
-                else -> { word.append(c); inWord = true }
-            }
-        }
-        if (quote != null) return null
-        if (inWord) words += word.toString()
-        return words
-    }
-
-    private fun resolve(path: String, from: File): File? {
-        val expanded = path.replaceFirst(Regex("^~"), Regex.escapeReplacement(System.getProperty("user.home")))
-        val file = File(expanded).let { if (it.isAbsolute) it else File(from, expanded) }
-        return runCatching { file.canonicalFile }.getOrNull()
     }
 
     /** Task names, after the last `:` (`:app:testDebugUnitTest`). */

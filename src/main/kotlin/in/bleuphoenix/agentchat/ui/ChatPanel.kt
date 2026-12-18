@@ -1227,7 +1227,7 @@ class ChatPanel(
         val input = event.input
         val command = input?.get("command")?.takeIf { it.isJsonPrimitive }?.asString
         val why = when {
-            event.toolName == "Bash" && command != null && AgentChatSettings.options.autoApproveTests &&
+            event.toolName in setOf("Bash", "PowerShell") && command != null && AgentChatSettings.options.autoApproveTests &&
                 TestCommands.isTestOrAnalysis(command, File(workDir)) -> "Tests or analysis"
             allowRules.allows(event.toolName, input) -> "Always allowed"
             else -> return false

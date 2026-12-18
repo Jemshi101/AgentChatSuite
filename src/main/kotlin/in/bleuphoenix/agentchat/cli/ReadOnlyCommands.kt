@@ -23,12 +23,13 @@ object ReadOnlyCommands {
         root: File,
         home: File = File(System.getProperty("user.home")),
         temps: List<File> = defaultTemps(),
+        tests: Boolean = false,
     ): Boolean {
-        if (command.length > MAX_LENGTH) return false
+        if (command.isBlank() || command.length > MAX_LENGTH) return false
         return try {
             val rootPath = root.toPath().toAbsolutePath().normalize()
             val tempPaths = temps.map { it.toPath().toAbsolutePath().normalize() }.flatMap { listOf(it, real(it)) }.distinct()
-            Checker(rootPath, real(rootPath), home.toPath(), tempPaths).check(Tokenizer(command).commands())
+            Checker(rootPath, real(rootPath), home.toPath(), tempPaths, tests = tests).check(Tokenizer(command).commands())
         } catch (_: Unsupported) {
             false
         } catch (_: InvalidPathException) {
@@ -334,6 +335,8 @@ object ReadOnlyCommands {
         private val temps: List<Path>,
         private val vars: MutableMap<String, List<String>> = mutableMapOf(),
         private var cwd: Path = root,
+        /** Test and analysis commands are allowed too ([TestCommands]); not inside `$(...)`. */
+        private val tests: Boolean = false,
     ) {
         /** Commands seen so far in the pipeline being read. */
         private val pipeline = mutableListOf<List<String>>()
@@ -446,8 +449,15 @@ object ReadOnlyCommands {
 
         /** The program and its arguments: only readers, used only to read, on paths inside the project. */
         private fun checkProgram(name: String, args: List<List<String>>, stdin: String? = null) {
+            if (tests && TestCommands.runsTests(name, args.map { it.first() })) {
+                // Arguments it can't know (`$(…)`) could be anything; ./gradlew must be the project's own.
+                if (args.any { values -> values.any { it.contains(UNKNOWN) } }) fail()
+                if (('/' in name || '\\' in name) && !inside(resolve(name.replace('\\', '/')))) fail()
+                return
+            }
             when (name) {
                 "git" -> return checkGit(args)
+                "adb" -> return checkAdb(args)
                 "xargs" -> return checkXargs(args)
                 "python3", "python" -> return checkPython(args, stdin)
                 // timeout [-k 5] [-s SIGNAL] 300 command…: the command decides.
@@ -568,6 +578,26 @@ object ReadOnlyCommands {
                 else -> fail()
             }
             args.drop(1).forEach { v -> v.forEach { if (!it.startsWith("-") && it != "none" && !pathOk(it)) fail() } }
+        }
+
+        /** `adb devices` and `adb logcat -d` (print the device's log and exit), to look into a failure. */
+        private fun checkAdb(args: List<List<String>>) {
+            val values = args.map { it.first() }
+            var index = 0
+            while (index < values.size) {
+                when (values[index]) {
+                    "-s", "-t" -> index += 2 // a device: serial or transport id
+                    "-d", "-e" -> index++
+                    else -> break
+                }
+            }
+            val rest = values.drop(index)
+            when (rest.firstOrNull()) {
+                "devices" -> if (rest.drop(1).any { it != "-l" }) fail()
+                // -c clears the log, -f/-r/-n write files, -G/-P/-p change the device's log settings.
+                "logcat" -> if ("-d" !in rest || rest.any { it in ADB_LOGCAT_CHANGES || it.startsWith("--file") }) fail()
+                else -> fail()
+            }
         }
 
         private fun checkGit(args: List<List<String>>) {
@@ -719,6 +749,20 @@ object ReadOnlyCommands {
                 (path.startsWith(projects) && projects.relativize(path).any { it.toString() == "tool-results" })
         }
 
+        /**
+         * Whether [path], symlinks followed, is a log file (`idea.log`, `flutter_01.log`, `app.log.1`) or in a log
+         * folder (~/Library/Logs, %LOCALAPPDATA%\Google\AndroidStudio…\log, /var/log): logs are read to look into a
+         * failure, and hold nothing else. Never in folders that hold keys.
+         */
+        private fun isLog(path: Path): Boolean {
+            val resolved = real(path.normalize())
+            if (secret(resolved)) return false
+            val names = resolved.map { it.toString().lowercase() }
+            return names.any { it == "log" || it == "logs" } || LOG_FILE.matches(resolved.fileName?.toString().orEmpty())
+        }
+
+        private fun secret(path: Path): Boolean = path.normalize().any { it.toString().lowercase() in SECRET_FOLDERS }
+
         /** Whether [value], if it names a file, names one inside the project. */
         fun pathOk(value: String): Boolean {
             if (value == LISTED || value.startsWith(LISTED)) return true
@@ -732,7 +776,13 @@ object ReadOnlyCommands {
             val wild = text.indexOfFirst { it in "*?[{" }
             val fixed = if (wild < 0) text else text.substring(0, wild).substringBeforeLast('/', "")
             if (text == "/dev/null") return true
-            if (pathLike) return resolve(fixed.ifEmpty { if (text.startsWith("/")) "/" else "." }).let { inside(it) || inTemp(it) }
+            if (pathLike) {
+                val folder = resolve(fixed.ifEmpty { if (text.startsWith("/")) "/" else "." })
+                // Log files anywhere (/tmp/build.log, …/idea.log), and what's in log folders (~/Library/Logs, …\log\).
+                // A named file is judged with its symlinks followed, so a "log" can't lead to a key.
+                val logs = if (wild < 0) isLog(resolve(text)) else isLog(folder)
+                return inside(folder) || inTemp(folder) || logs
+            }
             // A relative name: only a symlink could lead out.
             val path = resolve(fixed.ifEmpty { "." })
             return !Files.exists(path) || inside(path)
@@ -950,6 +1000,15 @@ object ReadOnlyCommands {
         scriptOptions = setOf("-e", "--regexp", "-f", "--file"),
         patternOnly = true,
     )
+
+    /** A log file's name: build.log, flutter_01.log, idea.log.1. */
+    private val LOG_FILE = Regex("(?i)[^/\\\\]+\\.log(\\.\\d+)?")
+
+    /** Folders that hold keys and credentials: never read as logs, whatever the file is called. */
+    private val SECRET_FOLDERS = setOf(".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".config", "keychains")
+
+    /** `adb logcat` options that clear the log, write files or change the device's log settings. */
+    private val ADB_LOGCAT_CHANGES = setOf("-c", "--clear", "-f", "-r", "--rotate-kbytes", "-n", "--rotate-count", "-G", "--buffer-size", "-P", "--prune", "-p")
 
     private val SPECS: Map<String, Spec> = buildMap {
         val plain = Spec()
