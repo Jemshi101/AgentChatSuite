@@ -306,6 +306,7 @@ class ReviewService(private val project: Project) : ReviewActions, Disposable {
 
         fun getInstance(project: Project): ReviewService = project.service()
 
-        fun key(path: String): String = runCatching { File(path).canonicalPath }.getOrDefault(path)
+        /** The file's canonical path with `/` on every OS, as the IDE writes paths (Windows' `\` would hide file names). */
+        fun key(path: String): String = runCatching { File(path).canonicalPath }.getOrDefault(path).replace('\\', '/')
     }
 }

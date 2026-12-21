@@ -449,8 +449,9 @@ class ChatEventReducer(
          */
         fun projectRelative(tool: String, summary: String, projectDir: String?): String {
             if (projectDir.isNullOrEmpty() || tool in COMMAND_TOOLS) return summary
-            val base = projectDir.trimEnd('/', '\\')
-            return listOf("$base/", "$base\\").fold(summary) { text, prefix -> text.replace(prefix, "") }
+            // On Windows the IDE writes C:/Users/… and the agent C:\Users\… (or c:\users\…): match either way.
+            val base = projectDir.trimEnd('/', '\\').split('/', '\\').joinToString("""[/\\]""") { Regex.escape(it) }
+            return Regex("""$base[/\\]""", RegexOption.IGNORE_CASE).replace(summary, "")
         }
 
         /** The plan's first heading, or its first line. */
