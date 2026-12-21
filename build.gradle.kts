@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.12"
+version = "0.1.13"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,9 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.13: /btw &lt;question&gt; asks a quick side question with any agent, even while it works. It's
+                  answered apart from the chat, from the conversation so far, above the message box; the agent keeps
+                  working and never sees it.</li>
               <li>0.1.12: On Windows, edit cards and the changed files list show paths relative to the project, and
                   the file's name, instead of the whole C:\Users\… path.</li>
               <li>0.1.11: Command cards show a short description (the agent's own, or the programs the command runs:
