@@ -425,6 +425,19 @@ class ChatScreenRenderTest {
         return review
     }
 
+    @Test
+    fun `btw side questions above the message box`() {
+        val state = sampleConversation().apply {
+            busy = true
+            sideQuestions += SideQuestion("btw1", "what does the policy tool check?").apply {
+                answer = "It reads `.agents-cli-spec.md` and checks each **tool call** against the allowed list:\n\n- file writes\n- shell commands"
+            }
+            sideQuestions += SideQuestion("btw2", "which test failed?")
+        }
+        render("btw-dark", state, dark = true, heightDp = 760)
+        render("btw-light", state, dark = false, heightDp = 760)
+    }
+
     private fun render(name: String, state: ChatState, dark: Boolean, widthDp: Int = 440, heightDp: Int = 900) =
         renderContent(name, dark, widthDp, heightDp) { `in`.bleuphoenix.agentchat.ui.compose.ProvideChatFontScale { ChatScreen(state, NoActions) } }
 

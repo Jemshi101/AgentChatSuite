@@ -27,6 +27,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -108,6 +109,9 @@ fun Composer(state: ChatState, actions: ChatActions) {
         ActivityStrip(state, actions)
         DebugMode.pendingSteps(state)?.let { steps ->
             Box(Modifier.padding(bottom = 6.dp)) { ReproductionBar(steps, actions) }
+        }
+        state.sideQuestions.forEach { question ->
+            key(question.key) { Box(Modifier.padding(bottom = 6.dp)) { SideQuestionCard(question, actions) } }
         }
         if (state.queued.isNotEmpty()) {
             Box(Modifier.padding(bottom = 6.dp)) { QueuedMessages(state.queued, actions) }

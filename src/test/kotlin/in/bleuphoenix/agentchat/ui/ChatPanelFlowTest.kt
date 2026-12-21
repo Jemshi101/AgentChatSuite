@@ -211,6 +211,31 @@ class ChatPanelFlowTest : BasePlatformTestCase() {
         waitFor { !panel.state.busy }
     }
 
+    fun `test btw is answered on the side while Claude works, and the chat doesn't get it`() {
+        File(dir, "reply.txt").writeText("It checks the spec.")
+        type("WAIT first")
+        waitFor { sentTexts().contains("WAIT first") }
+
+        type("/btw what does the policy tool do?")
+        val question = panel.state.sideQuestions.single()
+        assertEquals("what does the policy tool do?", question.question)
+        assertTrue("not queued", panel.state.queued.isEmpty())
+        assertEquals("", panel.state.input.text.toString())
+        waitFor { question.answer != null }
+        assertEquals("It checks the spec.", question.answer)
+        val prompt = File(dir, "prompts.txt").readText()
+        assertTrue(prompt, "User: WAIT first" in prompt && "Side question: what does the policy tool do?" in prompt)
+        assertTrue("the agent keeps working", panel.state.busy)
+        assertEquals(listOf("WAIT first"), sentTexts())
+        assertEquals(listOf("WAIT first"), panel.state.items.filterIsInstance<UserItem>().map { it.text })
+
+        panel.dismissSideQuestion(question)
+        assertTrue(panel.state.sideQuestions.isEmpty())
+        release()
+        waitFor { !panel.state.busy }
+        assertEquals(listOf("WAIT first"), sentTexts())
+    }
+
     fun `test a long paste alone can be sent, inside the message`() {
         panel.state.attachments += panel.newTextAttachment("Pasted text", "line 1\n\nline 3")
         panel.send()

@@ -122,6 +122,9 @@ class ChatState {
     /** Messages sent while Claude was busy, sent in order when it finishes; removable until then. */
     val queued = mutableStateListOf<QueuedMessage>()
 
+    /** `/btw` side questions and their answers, shown above the message box until dismissed. */
+    val sideQuestions = mutableStateListOf<SideQuestion>()
+
     /** Claude's to-do list (its task tools), shown above the message box while any item is open. */
     val tasks = mutableStateListOf<TaskEntry>()
 

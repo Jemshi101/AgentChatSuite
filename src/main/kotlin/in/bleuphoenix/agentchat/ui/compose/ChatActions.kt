@@ -14,6 +14,7 @@ import `in`.bleuphoenix.agentchat.ui.PermissionItem
 import `in`.bleuphoenix.agentchat.ui.QueuedMessage
 import `in`.bleuphoenix.agentchat.ui.PlanItem
 import `in`.bleuphoenix.agentchat.ui.BackgroundTask
+import `in`.bleuphoenix.agentchat.ui.SideQuestion
 import `in`.bleuphoenix.agentchat.ui.ToolItem
 import java.awt.datatransfer.Transferable
 
@@ -28,6 +29,9 @@ interface ChatActions {
 
     /** While Claude works: stops it, then sends the typed message. */
     fun stopAndSend() = Unit
+
+    /** Closes a `/btw` answer, stopping its run if it's still answering. */
+    fun dismissSideQuestion(question: SideQuestion) = Unit
     fun selectMode(mode: PermissionMode)
     fun answer(item: PermissionItem, allowed: Boolean, always: AlwaysAllowOption?)
     fun review(item: PermissionItem)
