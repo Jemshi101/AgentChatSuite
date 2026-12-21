@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.11"
+version = "0.1.12"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,8 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.12: On Windows, edit cards and the changed files list show paths relative to the project, and
+                  the file's name, instead of the whole C:\Users\… path.</li>
               <li>0.1.11: Command cards show a short description (the agent's own, or the programs the command runs:
                   git branch · grep · git push) instead of the raw command. Hovering shows the command; expanding shows
                   it in full with its output.</li>
