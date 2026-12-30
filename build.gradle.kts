@@ -9,7 +9,7 @@ plugins {
 }
 
 group = "in.bleuphoenix.agentchat"
-version = "0.1.13"
+version = "0.1.14"
 
 repositories {
     mavenCentral()
@@ -64,6 +64,10 @@ intellijPlatform {
         }
         changeNotes = recentNotes("""
             <ul>
+              <li>0.1.14: Settings → Commands has Export to Folder… and Import from Folder… to share every agent's
+                  commands for all projects between machines through a folder (a network share): a preview shows
+                  what's new and changed first, and nothing is deleted. Chat tabs scroll with the mouse wheel, show
+                  ‹ › when some are hidden, keep the selected one in view, and can be dragged or moved from their menu.</li>
               <li>0.1.13: /btw &lt;question&gt; asks a quick side question with any agent, even while it works. It's
                   answered apart from the chat, from the conversation so far, above the message box; the agent keeps
                   working and never sees it.</li>
