@@ -65,6 +65,21 @@ class ChatTabsTest : BasePlatformTestCase() {
         assertSame(first, tabs.selected)
     }
 
+    fun `test a tab moves left and right, staying selected, and stops at the ends`() {
+        val first = tabs.tabs.single()
+        val second = tabs.add().let { tabs.tabs[1] }
+        val third = tabs.add().let { tabs.tabs[2] }
+        tabs.select(second)
+
+        tabs.move(third, -2)
+        assertEquals(listOf(third, first, second), tabs.tabs.toList())
+        tabs.move(third, -1)
+        assertEquals("already first", listOf(third, first, second), tabs.tabs.toList())
+        tabs.move(first, 5)
+        assertEquals(listOf(third, second, first), tabs.tabs.toList())
+        assertSame("moving doesn't change the selected chat", second, tabs.selected)
+    }
+
     fun `test the tab strip takes room above the chat`() {
         assertTrue(tabs.component.getComponent(0).preferredSize.height > 20)
     }

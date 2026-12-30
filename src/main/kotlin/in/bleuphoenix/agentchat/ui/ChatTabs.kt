@@ -67,6 +67,8 @@ class ChatTabs(private val project: Project) : Disposable {
                     val at = MouseInfo.getPointerInfo()?.location
                     tabs.getOrNull(index)?.let { tab -> later { showMenu(tab, at) } }
                 },
+                onMove = { from, to -> tabs.getOrNull(from)?.let { move(it, to - from) } },
+                keys = tabs.map { it.key },
             )
         }
         add(StripHolder(strip.withSwingSizes()), BorderLayout.NORTH)
@@ -137,6 +139,16 @@ class ChatTabs(private val project: Project) : Disposable {
         if (toolWindow == null) select(tab) else toolWindow.activate { select(tab) }
     }
 
+    /** Moves [tab] [by] places (negative: left), within the strip; by dragging it or from its menu. */
+    fun move(tab: ChatTab, by: Int) {
+        val from = tabs.indexOf(tab)
+        if (from < 0) return
+        val to = (from + by).coerceIn(0, tabs.lastIndex)
+        if (to == from) return
+        tabs.removeAt(from)
+        tabs.add(to, tab)
+    }
+
     fun closeOthers(keep: ChatTab) {
         tabs.filter { it != keep }.forEach(::close)
         select(keep)
@@ -165,6 +177,9 @@ class ChatTabs(private val project: Project) : Disposable {
         val group = DefaultActionGroup(
             DumbAwareAction.create("Rename…") { rename(tab) },
             Separator.getInstance(),
+            moveAction("Move Left", tab, -1),
+            moveAction("Move Right", tab, 1),
+            Separator.getInstance(),
             DumbAwareAction.create("Close") { close(tab) },
             object : DumbAwareAction("Close Other Chats") {
                 override fun getActionUpdateThread() = ActionUpdateThread.EDT
@@ -183,6 +198,16 @@ class ChatTabs(private val project: Project) : Disposable {
             false,
         )
         if (at != null) popup.show(RelativePoint.fromScreen(at)) else popup.showUnderneathOf(component)
+    }
+
+    /** Disabled when [tab] is already at that end. */
+    private fun moveAction(name: String, tab: ChatTab, by: Int) = object : DumbAwareAction(name) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+        override fun update(e: AnActionEvent) {
+            e.presentation.isEnabled = (tabs.indexOf(tab) + by) in tabs.indices
+        }
+
+        override fun actionPerformed(e: AnActionEvent) = move(tab, by)
     }
 
     private fun confirmClose(tab: ChatTab): Boolean = Messages.showOkCancelDialog(

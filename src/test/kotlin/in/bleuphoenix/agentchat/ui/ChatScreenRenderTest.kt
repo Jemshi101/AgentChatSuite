@@ -254,6 +254,23 @@ class ChatScreenRenderTest {
                 )
             }
         }
+        // More tabs than fit: the last one selected is scrolled into view, with ‹ for the hidden ones.
+        renderContent("tabs-overflow-dark", dark = true, widthDp = 440, heightDp = 60) {
+            `in`.bleuphoenix.agentchat.ui.compose.ChatTabStrip(
+                titles = listOf("Fix the login bug", "Spec guardrails headline", "PROJ-4542 remove the service", "Bus test", "Release notes", "New chat"),
+                selected = 5,
+                onSelect = {},
+                onClose = {},
+            )
+        }
+        renderContent("tabs-overflow-start-dark", dark = true, widthDp = 440, heightDp = 60) {
+            `in`.bleuphoenix.agentchat.ui.compose.ChatTabStrip(
+                titles = listOf("Fix the login bug", "Spec guardrails headline", "PROJ-4542 remove the service", "Bus test", "Release notes", "New chat"),
+                selected = 0,
+                onSelect = {},
+                onClose = {},
+            )
+        }
     }
 
     /** Renders any plan file for a look: CLAUDECHAT_RENDER_PLAN=<file.md> ./gradlew test --tests '*ChatScreenRenderTest*'. */
