@@ -67,6 +67,9 @@ and Codex; effort with Claude, Antigravity and Codex; compaction and background 
 - Edit in place (Cmd+Alt+K), Apply on code blocks, Fix on Alt+Enter, commit messages, right-click actions in the
   editor, project tree, console and Logcat.
 - Voice input, notifications, and pages for MCP servers, commands, rules and memory.
+- Custom commands for all projects shared between machines: **Export to Folder…** and **Import from Folder…** on the
+  Commands page copy every agent's commands (Claude Code, Cursor, Codex, Antigravity) to and from a folder, a
+  network share say, after showing what's new and changed. Nothing is deleted on either side.
 
 ## Side by side with Claude Chat Suite
 

@@ -1,6 +1,7 @@
 package `in`.bleuphoenix.agentchat.settings
 
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.ui.table.TableView
 import com.intellij.util.ui.UIUtil
@@ -15,7 +16,13 @@ import java.io.File
  */
 class CommandsAndRulesConfigurableTest : BasePlatformTestCase() {
 
-    private val savedAgent = AgentChatSettings.options.agent
+    // Read in setUp: the IDE's test application may not exist yet when the class is made (after plain JUnit tests).
+    private var savedAgent: String? = null
+
+    override fun setUp() {
+        super.setUp()
+        savedAgent = AgentChatSettings.options.agent
+    }
 
     override fun tearDown() {
         try {
@@ -44,6 +51,23 @@ class CommandsAndRulesConfigurableTest : BasePlatformTestCase() {
             configurable.disposeUIResources()
             FileUtil.delete(File(project.basePath!!, ".claude"))
             FileUtil.delete(user)
+        }
+    }
+
+    fun `test export and import are offered for every agent, Codex too`() {
+        AgentChatSettings.options.agent = "codex"
+        val configurable = CommandsConfigurable(project, FileUtil.createTempDirectory("user-commands", null), CommandShare(emptyMap()))
+        try {
+            configurable.createComponent()
+            listOf(configurable.exportAction, configurable.importAction).forEach { action ->
+                val event = TestActionEvent.createTestEvent(action)
+                action.update(event)
+                assertTrue(action.templatePresentation.text, event.presentation.isEnabled)
+            }
+            assertEquals("Export to Folder…", configurable.exportAction.templatePresentation.text)
+            assertEquals("Import from Folder…", configurable.importAction.templatePresentation.text)
+        } finally {
+            configurable.disposeUIResources()
         }
     }
 

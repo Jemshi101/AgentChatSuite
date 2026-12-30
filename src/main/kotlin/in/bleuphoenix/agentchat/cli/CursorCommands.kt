@@ -30,8 +30,11 @@ object CursorCommands {
 
     fun claude(): Target = Target(
         System.getenv("CLAUDE_CONFIG_DIR")?.takeIf { it.isNotBlank() }?.let { File(it, "commands") } ?: File(home, ".claude/commands"),
-        rename = { if (it in CLAUDE_TAKEN) "$it-flow" else it },
+        rename = ::claudeName,
     )
+
+    /** The name a Cursor command gets in Claude Code: `simplify` is Claude's own, so it's `simplify-flow` there. */
+    fun claudeName(cursorName: String): String = if (cursorName in CLAUDE_TAKEN) "$cursorName-flow" else cursorName
 
     /** Antigravity's global workflows, or null when Antigravity hasn't been run on this machine. */
     fun antigravity(): Target? = File(home, ".gemini/antigravity").takeIf { it.isDirectory }

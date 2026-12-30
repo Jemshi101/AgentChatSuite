@@ -85,6 +85,9 @@ class AgentChatSettings : SimplePersistentStateComponent<AgentChatSettings.Optio
         /** Copy Cursor's commands to Claude Code and Antigravity when a chat starts (see [`in`.bleuphoenix.agentchat.cli.CursorCommands]). */
         var syncCursorCommands by property(false)
 
+        /** The folder commands were last exported to or imported from (Settings → Commands), chosen first next time. */
+        var commandShareFolder by string()
+
         /** [syncCursorCommands] as settings before version 2 stored it, on by default; only read to carry it over. */
         var cursorCommands by property(true)
 

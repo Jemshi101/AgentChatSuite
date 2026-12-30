@@ -26,9 +26,22 @@ import `in`.bleuphoenix.agentchat.cli.ClaudeBackend
 import `in`.bleuphoenix.agentchat.cli.CliCatalog
 import `in`.bleuphoenix.agentchat.cli.CustomCommand
 import `in`.bleuphoenix.agentchat.cli.CustomCommands
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.fileChooser.FileChooser
+import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory
+import com.intellij.openapi.progress.ProcessCanceledException
+import com.intellij.openapi.progress.ProgressManager
+import com.intellij.openapi.util.ThrowableComputable
+import com.intellij.openapi.vfs.VfsUtilCore
+import `in`.bleuphoenix.agentchat.settings.CommandShare.Direction
+import `in`.bleuphoenix.agentchat.settings.CommandShare.Status
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.io.File
+import java.util.concurrent.Callable
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import javax.swing.Icon
 import javax.swing.JComponent
 
 /**
@@ -36,7 +49,11 @@ import javax.swing.JComponent
  * all projects, to add, change or remove. The agent selector switches between agents' folders ([CommandFolders]);
  * [claudeUserDir] is Claude Code's (tests use their own). Saved as soon as a dialog closes, so there's nothing to apply.
  */
-class CommandsConfigurable internal constructor(private val project: Project, private val claudeUserDir: File) : Configurable {
+class CommandsConfigurable internal constructor(
+    private val project: Project,
+    private val claudeUserDir: File,
+    private val share: CommandShare = CommandShare(),
+) : Configurable {
 
     constructor(project: Project) : this(project, CustomCommands.userDir())
 
@@ -79,6 +96,8 @@ class CommandsConfigurable internal constructor(private val project: Project, pr
                     table.selectedObject?.file?.let { openInEditor(project, it, message) }
                 }
             })
+            .addExtraAction(exportAction)
+            .addExtraAction(importAction)
             .createPanel()
         val agents = ComboBox(AgentBackends.ALL.toTypedArray()).apply {
             renderer = textListCellRenderer { it?.displayName }
@@ -146,6 +165,115 @@ class CommandsConfigurable internal constructor(private val project: Project, pr
         if (answer == Messages.YES) change("Deleted /${command.name}.") { CustomCommands.delete(command, workDir, userDir, projectSubdir) }
     }
 
+    // ---- Sharing commands through a folder ------------------------------------------------------------------------
+
+    /** Every agent's commands for all projects, whichever agent is shown, so they're enabled for all. */
+    internal val exportAction = shareAction(
+        "Export to Folder…",
+        "Copy the commands for all projects of every agent to a folder, a network share say",
+        AllIcons.ToolbarDecorator.Export,
+        Direction.EXPORT,
+    )
+
+    internal val importAction = shareAction(
+        "Import from Folder…",
+        "Copy commands for all projects from a folder exported to on another machine",
+        AllIcons.ToolbarDecorator.Import,
+        Direction.IMPORT,
+    )
+
+    private fun shareAction(name: String, description: String, icon: Icon, direction: Direction) =
+        object : DumbAwareAction(name, description, icon) {
+            override fun getActionUpdateThread() = ActionUpdateThread.EDT
+            override fun update(e: AnActionEvent) {
+                e.presentation.isEnabled = true
+            }
+
+            override fun actionPerformed(e: AnActionEvent) = share(direction)
+        }
+
+    /** Picks the folder, lists what would be copied, and copies the ticked commands; the share is only read off the EDT. */
+    private fun share(direction: Direction) {
+        val folder = chooseFolder(direction) ?: return
+        AgentChatSettings.options.commandShareFolder = folder.path
+        val scanned = offEdt("Reading ${folder.path}") { share.scan(folder, direction, it) }
+            ?: return report("Cancelled.")
+        val scan = scanned.getOrElse { return report("Couldn't read ${folder.path}: ${it.message}", failed = true) }
+        if (scan.noAgentFolders) {
+            val names = SharedAgent.entries.joinToString(", ") { it.folder }
+            return report("${folder.path} has none of the folders $names, so nothing was imported.", failed = true)
+        }
+        if (scan.entries.none { it.status != Status.UNCHANGED }) {
+            return report(if (scan.entries.isEmpty()) "There are no commands to copy." else "All ${scan.entries.size} commands are the same in both places.")
+        }
+        val preview = CommandSharePreview(project, scan.entries, direction, folder.path)
+        if (!preview.showAndGet()) return
+        val chosen = preview.selected
+        if (chosen.isEmpty()) return report("Nothing copied: no command was ticked.")
+        val copied = offEdt("Copying commands") { share.copy(chosen, direction, it) }
+            ?: return report("Cancelled. Commands copied before that stay.").also { afterImport(direction) }
+        val result = copied.getOrElse { return report("Failed: ${it.message}", failed = true) }
+        report(summary(result, direction), failed = result.failed.isNotEmpty())
+        afterImport(direction)
+    }
+
+    private fun afterImport(direction: Direction) {
+        if (direction != Direction.IMPORT) return
+        // The / list caches the project's commands; reading them again picks up the imported ones.
+        workDir?.let(CliCatalog::forget)
+        reload()
+    }
+
+    /** The IDE's folder chooser, at the folder used last time if it's still there (checked briefly, off the EDT). */
+    private fun chooseFolder(direction: Direction): File? {
+        val saved = AgentChatSettings.options.commandShareFolder
+        val toSelect = saved?.let { path ->
+            val lookup = ApplicationManager.getApplication().executeOnPooledThread(Callable {
+                File(path).takeIf { it.isDirectory }?.let { LocalFileSystem.getInstance().refreshAndFindFileByIoFile(it) }
+            })
+            // A disconnected share can take long to answer; then the chooser just starts elsewhere.
+            runCatching { lookup.get(1500, TimeUnit.MILLISECONDS) }.getOrNull()
+        }
+        val descriptor = FileChooserDescriptorFactory.createSingleFolderDescriptor()
+            .withTitle(if (direction == Direction.EXPORT) "Export Commands to Folder" else "Import Commands from Folder")
+            .withDescription("A folder with claude, cursor, codex and antigravity folders, on a network share say.")
+        val chosen = FileChooser.chooseFile(descriptor, table, project, toSelect) ?: return null
+        return VfsUtilCore.virtualToIoFile(chosen)
+    }
+
+    /**
+     * Runs [work] on a pooled thread under a modal progress with Cancel. [work] gets a check to call between files;
+     * Cancel returns at once even if the folder hangs. Null when cancelled.
+     */
+    private fun <T> offEdt(title: String, work: (checkCanceled: () -> Unit) -> T): kotlin.Result<T>? = try {
+        ProgressManager.getInstance().runProcessWithProgressSynchronously(
+            ThrowableComputable<kotlin.Result<T>, Exception> {
+                val indicator = ProgressManager.getInstance().progressIndicator
+                val check = { if (indicator?.isCanceled == true) throw ProcessCanceledException() }
+                val future = ApplicationManager.getApplication().executeOnPooledThread(Callable { runCatching { work(check) } })
+                while (true) {
+                    try {
+                        return@ThrowableComputable future.get(100, TimeUnit.MILLISECONDS)
+                    } catch (_: TimeoutException) {
+                        indicator?.checkCanceled()
+                    }
+                }
+                @Suppress("UNREACHABLE_CODE")
+                error("unreachable")
+            },
+            title,
+            true,
+            project,
+        )
+    } catch (_: ProcessCanceledException) {
+        null
+    }
+
+    private fun report(text: String, failed: Boolean = false) {
+        message.text = text
+        message.foreground = if (failed) JBColor.RED else JBColor.foreground()
+    }
+
     private fun change(done: String, work: () -> Unit) {
         val error = runCatching(work).exceptionOrNull()
         message.text = error?.let { "Failed: ${it.message}" } ?: done
@@ -155,9 +283,19 @@ class CommandsConfigurable internal constructor(private val project: Project, pr
         reload()
     }
 
-    private companion object {
-        fun column(name: String, value: (CustomCommand) -> String) = object : ColumnInfo<CustomCommand, String>(name) {
+    internal companion object {
+        private fun column(name: String, value: (CustomCommand) -> String) = object : ColumnInfo<CustomCommand, String>(name) {
             override fun valueOf(item: CustomCommand) = value(item)
+        }
+
+        /** "Imported 3 commands, 1 failed: /team:mr (Cursor): Access denied". */
+        fun summary(result: CommandShare.Result, direction: Direction): String {
+            val verb = if (direction == Direction.EXPORT) "Exported" else "Imported"
+            val count = result.written.size
+            val done = "$verb $count command${if (count == 1) "" else "s"}"
+            if (result.failed.isEmpty()) return "$done."
+            val failures = result.failed.joinToString("; ") { "/${it.entry.name} (${it.entry.agent.displayName}): ${it.reason}" }
+            return "$done, ${result.failed.size} failed: $failures"
         }
     }
 }
